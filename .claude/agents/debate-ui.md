@@ -409,9 +409,88 @@ export function MobileDebateArena() {
 }
 ```
 
+## 재판관 심사평 UI
+
+토론 종료 후 재판관들의 심사평을 표시하는 UI 컴포넌트입니다.
+
+### 심사평 카드 디자인
+
+```jsx
+// 인용문 스타일의 심사평 카드
+<div className="relative bg-gradient-to-br from-slate-800/80 to-slate-900/80
+               rounded-2xl p-5 border border-white/10 shadow-xl">
+  {/* 큰 따옴표 장식 */}
+  <div className="absolute -top-3 -left-2 text-5xl opacity-30
+                  bg-gradient-to-r from-purple-400 to-pink-400
+                  text-transparent bg-clip-text">
+    "
+  </div>
+
+  {/* 재판관 정보 */}
+  <div className="flex items-center gap-3 mb-3">
+    <span className="text-2xl">{emoji}</span>
+    <div>
+      <span className="font-bold text-white">{name}</span>
+      <span className="text-xs text-white/50 ml-2">{style}</span>
+    </div>
+  </div>
+
+  {/* 심사평 텍스트 */}
+  <p className="text-white/90 leading-relaxed italic pl-4
+               border-l-2 border-purple-500/50">
+    {review}
+  </p>
+
+  {/* 점수 표시 */}
+  <div className="mt-4 flex items-center gap-4">
+    <div className="flex items-center gap-2 px-3 py-1.5
+                    bg-gradient-to-r from-blue-500/20 to-cyan-500/20
+                    rounded-full border border-blue-400/30">
+      <span>{debater1Emoji}</span>
+      <span className="font-bold text-blue-300">{score1}점</span>
+    </div>
+    <span className="text-white/30">vs</span>
+    <div className="flex items-center gap-2 px-3 py-1.5
+                    bg-gradient-to-r from-pink-500/20 to-purple-500/20
+                    rounded-full border border-pink-400/30">
+      <span>{debater2Emoji}</span>
+      <span className="font-bold text-pink-300">{score2}점</span>
+    </div>
+  </div>
+</div>
+```
+
+### 최종 판결 배너
+
+```jsx
+// 승자 발표 배너
+<div className="text-center py-6 px-4 bg-gradient-to-r from-yellow-500/20
+               via-amber-500/20 to-yellow-500/20 rounded-2xl
+               border border-yellow-500/30">
+  <p className="text-yellow-300/80 text-sm mb-2">최종 판결</p>
+  <div className="flex items-center justify-center gap-3">
+    <span className="text-4xl">{winnerEmoji}</span>
+    <span className="text-2xl font-bold text-white">{winnerName}</span>
+    <span className="text-4xl">🏆</span>
+  </div>
+  <p className="text-white/60 mt-2">
+    총점 {totalScore1} vs {totalScore2}
+  </p>
+</div>
+```
+
+### 디자인 원칙
+
+1. **인용문 스타일** - 큰 따옴표와 이탤릭체로 심사평 강조
+2. **그라데이션 배경** - 재판관별 고유 색상 사용
+3. **점수 시각화** - 양쪽 토론자 점수를 컬러로 구분
+4. **계층 구조** - 재판관 정보 → 심사평 → 점수 순서
+
 ## 작업 원칙
 1. 3개 AI 응답 동시 표시 (데스크톱)
 2. 모바일은 탭 전환 방식
 3. 스트리밍 중 시각적 피드백
 4. AI별 브랜드 컬러 일관성
 5. 다크 모드 기본, 라이트 모드 지원
+6. **재판관 심사평은 인용문 스타일로 우아하게**
+7. **점수는 양측 토론자별 컬러로 명확히 구분**
