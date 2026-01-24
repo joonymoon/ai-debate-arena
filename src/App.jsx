@@ -336,6 +336,11 @@ export default function App() {
       const name = debaters[i];
       const info = mode === 'ai' ? AI_MODELS[name] : CHARACTERS[name];
 
+      // 첫 번째 토론자가 아니면 Rate Limit 방지를 위해 딜레이
+      if (i > 0) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+
       setLoadingState(prev => ({
         ...prev,
         currentDebater: name,
@@ -378,6 +383,11 @@ export default function App() {
     for (let i = 0; i < debaters.length; i++) {
       const name = debaters[i];
       const info = mode === 'ai' ? AI_MODELS[name] : CHARACTERS[name];
+
+      // 첫 번째 토론자가 아니면 Rate Limit 방지를 위해 딜레이
+      if (i > 0) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
 
       setLoadingState(prev => ({
         ...prev,
