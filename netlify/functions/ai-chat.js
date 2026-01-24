@@ -57,14 +57,10 @@ async function fetchWithRetry(url, options, maxRetries = 3, timeoutMs = 30000) {
 
     // 마지막 시도가 아니면 대기 후 재시도
     if (attempt < maxRetries - 1) {
-      // 429 Rate Limit 에러는 더 긴 대기 시간 (3s, 6s, 12s)
-      const isRateLimit = lastError?.status === 429;
-      const baseDelay = isRateLimit
-        ? Math.pow(2, attempt) * 3000  // 3s, 6s, 12s for rate limit
-        : Math.pow(2, attempt) * 1000; // 1s, 2s, 4s for others
-      const jitter = Math.random() * 1000; // 0-1000ms 지터
+      const baseDelay = Math.pow(2, attempt) * 1000; // 1s, 2s, 4s
+      const jitter = Math.random() * 500; // 0-500ms 지터
       const delay = baseDelay + jitter;
-      console.log(`Waiting ${Math.round(delay)}ms before retry... (Rate limit: ${isRateLimit})`);
+      console.log(`Waiting ${Math.round(delay)}ms before retry...`);
       await new Promise(resolve => setTimeout(resolve, delay));
     }
   }
