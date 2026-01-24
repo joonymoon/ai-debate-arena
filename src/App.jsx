@@ -220,11 +220,21 @@ const CharacterCard = ({ name, info, selected, onClick, showStats = false }) => 
   </button>
 );
 
+// ============ 재판관 전용 캐릭터 (진중한 역사적 인물) ============
+const JUDGES = {
+  '링컨': { emoji: '🎩', bg: 'from-slate-700 to-gray-800', style: '공정하고 신중한', desc: '정의와 평등' },
+  '처칠': { emoji: '🎖️', bg: 'from-blue-800 to-indigo-900', style: '단호하고 결단력 있는', desc: '리더십과 용기' },
+  '마더 테레사': { emoji: '🙏', bg: 'from-sky-600 to-blue-700', style: '자비롭고 따뜻한', desc: '사랑과 봉사' },
+  '공자': { emoji: '📜', bg: 'from-red-700 to-orange-800', style: '지혜롭고 중용적인', desc: '인의예지' },
+  '솔로몬': { emoji: '👑', bg: 'from-yellow-600 to-amber-700', style: '지혜롭고 공정한', desc: '현명한 판단' },
+  '아리스토텔레스': { emoji: '📚', bg: 'from-emerald-700 to-teal-800', style: '논리적이고 분석적인', desc: '논리와 윤리' },
+};
+
 // 재판관 추천 조합
 const JUDGE_PRESETS = [
-  { name: '균형 잡힌 심사', judges: ['소크라테스', '할머니', '아인슈타인'], desc: '논리 + 공감 + 지성' },
-  { name: '날카로운 심사', judges: ['니체', '빅보스 회장', '외계인'], desc: '공격적 관점' },
-  { name: '따뜻한 심사', judges: ['간디', '할머니', '공자'], desc: '공감 중심' },
+  { name: '균형 잡힌 심사', judges: ['링컨', '공자', '마더 테레사'], desc: '정의 + 지혜 + 자비' },
+  { name: '논리적 심사', judges: ['아리스토텔레스', '솔로몬', '처칠'], desc: '논리 + 지혜 + 결단' },
+  { name: '인문학적 심사', judges: ['공자', '솔로몬', '링컨'], desc: '동서양 지혜' },
 ];
 
 const DEMO_SCENARIOS = [
@@ -357,30 +367,20 @@ export default function App() {
 
   // 재판관 판정 AI 호출
   const callJudgeAI = async (judgeName, debateContext) => {
-    const judgeInfo = CHARACTERS[judgeName];
+    const judgeInfo = JUDGES[judgeName];
     if (!judgeInfo) return null;
 
-    // 더 명확한 프롬프트
-    const judgeSystemPrompt = `당신은 "${judgeName}" 캐릭터입니다. 지금부터 토론 심판관 역할을 합니다.
-당신의 성격 타입: ${judgeInfo.type}
-캐릭터 특성을 살려서 심사평을 작성하세요.`;
+    // 짧고 간결한 프롬프트
+    const judgeSystemPrompt = `당신은 ${judgeInfo.style} "${judgeName}"입니다. 토론 심판관입니다.`;
 
-    const judgeUserPrompt = `[토론 심판 요청]
+    const judgeUserPrompt = `주제: "${topic}"
+토론자: ${debaters[0]} vs ${debaters[1]}
 
-📌 토론 주제: "${topic}"
-👥 토론자: ${debaters[0]} vs ${debaters[1]}
-
-📜 토론 내용:
-${debateContext}
+토론 요약:
+${debateContext.slice(0, 500)}
 
 ---
-위 토론을 심판해주세요.
-
-"${judgeName}"의 캐릭터 말투로 다음 내용을 포함해서 답변해주세요:
-1. 심사평 (2-3문장)
-2. ${debaters[0]}에게 몇 점? (10점 만점)
-3. ${debaters[1]}에게 몇 점? (10점 만점)
-4. 승자는 누구? (또는 무승부)`;
+"${judgeName}"으로서 짧게 판정하세요 (1-2문장 심사평 + 각 점수/10 + 승자)`;
 
     try {
       if (apiMode === 'demo') {
@@ -391,7 +391,7 @@ ${debateContext}
           body: JSON.stringify({
             character: judgeName,
             topic: topic,
-            level: 'hard', // 심판은 상세하게
+            level: 'medium', // 심판은 간결하게
             context: judgeUserPrompt,
             bomb: null
           }),
@@ -413,7 +413,7 @@ ${debateContext}
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts: [{ text: judgeSystemPrompt + '\n\n' + judgeUserPrompt }] }],
-              generationConfig: { maxOutputTokens: 300, temperature: 0.8 },
+              generationConfig: { maxOutputTokens: 150, temperature: 0.8 },
             }),
             signal: controller.signal,
           });
@@ -427,7 +427,7 @@ ${debateContext}
             body: JSON.stringify({
               model: 'gpt-4o-mini',
               messages: [{ role: 'system', content: judgeSystemPrompt }, { role: 'user', content: judgeUserPrompt }],
-              max_tokens: 300, temperature: 0.8,
+              max_tokens: 150, temperature: 0.8,
             }),
             signal: controller.signal,
           });
@@ -445,7 +445,7 @@ ${debateContext}
             },
             body: JSON.stringify({
               model: 'claude-3-haiku-20240307',
-              max_tokens: 300,
+              max_tokens: 150,
               system: judgeSystemPrompt,
               messages: [{ role: 'user', content: judgeUserPrompt }],
             }),
@@ -1140,8 +1140,8 @@ ${debateContext}
                     >
                       <div className="flex -space-x-2">
                         {preset.judges.map(j => (
-                          <div key={j} className={`w-8 h-8 rounded-full bg-gradient-to-br ${CHARACTERS[j]?.bg} flex items-center justify-center text-sm border-2 border-slate-800`}>
-                            {CHARACTERS[j]?.emoji}
+                          <div key={j} className={`w-8 h-8 rounded-full bg-gradient-to-br ${JUDGES[j]?.bg} flex items-center justify-center text-sm border-2 border-slate-800`}>
+                            {JUDGES[j]?.emoji}
                           </div>
                         ))}
                       </div>
@@ -1156,22 +1156,17 @@ ${debateContext}
 
               {/* 직접 선택 */}
               <div className="mb-4">
-                <p className="text-xs text-gray-400 mb-2">🎭 직접 선택 <span className="text-purple-400">({judges.length}/3)</span></p>
-                <div className="grid grid-cols-4 gap-1.5 max-h-[150px] overflow-y-auto">
-                  {Object.entries(CHARACTERS).filter(([name]) => !debaters.includes(name)).map(([name, info]) => (
+                <p className="text-xs text-gray-400 mb-2">⚖️ 직접 선택 <span className="text-purple-400">({judges.length}/3)</span></p>
+                <div className="grid grid-cols-3 gap-2 max-h-[180px] overflow-y-auto">
+                  {Object.entries(JUDGES).map(([name, info]) => (
                     <button
                       key={name}
                       onClick={() => setJudges(p => p.includes(name) ? p.filter(x => x !== name) : p.length < 3 ? [...p, name] : p)}
                       className={`p-2 rounded-xl text-center active:scale-95 ${judges.includes(name) ? `bg-gradient-to-br ${info.bg} border-2 border-yellow-400` : 'bg-white/5 border border-white/10'}`}
                     >
-                      <span className="text-lg">{info.emoji}</span>
-                      <p className="text-[8px] mt-0.5 truncate">{name}</p>
-                      <span className={`text-[7px] px-1 rounded ${
-                        info.type === '공격형' ? 'bg-red-500/30 text-red-300' :
-                        info.type === '논리형' ? 'bg-blue-500/30 text-blue-300' :
-                        info.type === '공감형' ? 'bg-pink-500/30 text-pink-300' :
-                        'bg-purple-500/30 text-purple-300'
-                      }`}>{info.type}</span>
+                      <span className="text-xl">{info.emoji}</span>
+                      <p className="text-[9px] mt-0.5 font-bold">{name}</p>
+                      <p className="text-[8px] text-gray-400">{info.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -1183,12 +1178,12 @@ ${debateContext}
                   <p className="text-xs text-yellow-300 mb-2 text-center">선택된 재판관</p>
                   <div className="flex justify-center gap-3">
                     {judges.map(j => {
-                      const info = CHARACTERS[j];
+                      const info = JUDGES[j];
                       return (
                         <div key={j} className="text-center">
                           <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-2xl border-2 border-yellow-400`}>{info?.emoji}</div>
                           <p className="text-[9px] text-gray-300 mt-1">{j}</p>
-                          <p className="text-[8px] text-gray-500">{info?.type}</p>
+                          <p className="text-[8px] text-gray-500">{info?.desc}</p>
                         </div>
                       );
                     })}
@@ -1299,7 +1294,7 @@ ${debateContext}
               {judges.length > 0 ? (
                 <div className="flex gap-2 justify-center p-2 bg-white/5 rounded-xl">
                   {judges.map(j => {
-                    const info = CHARACTERS[j];
+                    const info = JUDGES[j];
                     return (
                       <div key={j} className="text-center">
                         <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-xl`}>{info?.emoji}</div>
@@ -1371,8 +1366,8 @@ ${debateContext}
                     >
                       <div className="flex -space-x-2">
                         {preset.judges.map(j => (
-                          <div key={j} className={`w-8 h-8 rounded-full bg-gradient-to-br ${CHARACTERS[j]?.bg} flex items-center justify-center text-sm border-2 border-slate-800`}>
-                            {CHARACTERS[j]?.emoji}
+                          <div key={j} className={`w-8 h-8 rounded-full bg-gradient-to-br ${JUDGES[j]?.bg} flex items-center justify-center text-sm border-2 border-slate-800`}>
+                            {JUDGES[j]?.emoji}
                           </div>
                         ))}
                       </div>
@@ -1387,22 +1382,17 @@ ${debateContext}
 
               {/* 직접 선택 */}
               <div className="mb-4">
-                <p className="text-xs text-gray-400 mb-2">🎭 직접 선택 <span className="text-purple-400">({judges.length}/3)</span></p>
-                <div className="grid grid-cols-4 gap-1.5 max-h-[150px] overflow-y-auto">
-                  {Object.entries(CHARACTERS).filter(([name]) => !debaters.includes(name)).map(([name, info]) => (
+                <p className="text-xs text-gray-400 mb-2">⚖️ 직접 선택 <span className="text-purple-400">({judges.length}/3)</span></p>
+                <div className="grid grid-cols-3 gap-2 max-h-[180px] overflow-y-auto">
+                  {Object.entries(JUDGES).map(([name, info]) => (
                     <button
                       key={name}
                       onClick={() => setJudges(p => p.includes(name) ? p.filter(x => x !== name) : p.length < 3 ? [...p, name] : p)}
                       className={`p-2 rounded-xl text-center active:scale-95 ${judges.includes(name) ? `bg-gradient-to-br ${info.bg} border-2 border-yellow-400` : 'bg-white/5 border border-white/10'}`}
                     >
-                      <span className="text-lg">{info.emoji}</span>
-                      <p className="text-[8px] mt-0.5 truncate">{name}</p>
-                      <span className={`text-[7px] px-1 rounded ${
-                        info.type === '공격형' ? 'bg-red-500/30 text-red-300' :
-                        info.type === '논리형' ? 'bg-blue-500/30 text-blue-300' :
-                        info.type === '공감형' ? 'bg-pink-500/30 text-pink-300' :
-                        'bg-purple-500/30 text-purple-300'
-                      }`}>{info.type}</span>
+                      <span className="text-xl">{info.emoji}</span>
+                      <p className="text-[9px] mt-0.5 font-bold">{name}</p>
+                      <p className="text-[8px] text-gray-400">{info.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -1414,12 +1404,12 @@ ${debateContext}
                   <p className="text-xs text-yellow-300 mb-2 text-center">선택된 재판관</p>
                   <div className="flex justify-center gap-3">
                     {judges.map(j => {
-                      const info = CHARACTERS[j];
+                      const info = JUDGES[j];
                       return (
                         <div key={j} className="text-center">
                           <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-2xl border-2 border-yellow-400`}>{info?.emoji}</div>
                           <p className="text-[9px] text-gray-300 mt-1">{j}</p>
-                          <p className="text-[8px] text-gray-500">{info?.type}</p>
+                          <p className="text-[8px] text-gray-500">{info?.desc}</p>
                         </div>
                       );
                     })}
@@ -1607,8 +1597,8 @@ ${debateContext}
                 <div className="text-center py-6">
                   <div className="flex justify-center gap-2 mb-3">
                     {judges.map((j, i) => (
-                      <div key={j} className={`w-12 h-12 rounded-xl bg-gradient-to-br ${CHARACTERS[j]?.bg} flex items-center justify-center text-xl animate-pulse`} style={{ animationDelay: `${i * 0.2}s` }}>
-                        {CHARACTERS[j]?.emoji}
+                      <div key={j} className={`w-12 h-12 rounded-xl bg-gradient-to-br ${JUDGES[j]?.bg} flex items-center justify-center text-xl animate-pulse`} style={{ animationDelay: `${i * 0.2}s` }}>
+                        {JUDGES[j]?.emoji}
                       </div>
                     ))}
                   </div>
@@ -1623,14 +1613,14 @@ ${debateContext}
                 <div className="space-y-3">
                   {/* 개별 판정 */}
                   {judgeResults.results.map((r, i) => {
-                    const info = CHARACTERS[r.judge];
+                    const info = JUDGES[r.judge];
                     return (
                       <div key={i} className="p-3 bg-black/30 rounded-xl">
                         <div className="flex items-center gap-2 mb-2">
                           <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-lg`}>{info?.emoji}</div>
                           <div>
                             <p className="text-sm font-bold">{r.judge}</p>
-                            <p className="text-[9px] text-gray-500">{info?.type}</p>
+                            <p className="text-[9px] text-gray-500">{info?.desc}</p>
                           </div>
                         </div>
                         <p className="text-xs text-gray-300 mb-2 italic">"{r.review}"</p>
