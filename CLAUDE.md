@@ -33,7 +33,7 @@ ai-debate-arena/
 
 - **Frontend**: React 18, Vite 5, Tailwind CSS 3
 - **Backend**: Netlify Functions (서버리스)
-- **AI API**: Google AI (Gemini 2.5 Flash), OpenAI (GPT-4o-mini)
+- **AI API**: Google AI (Gemini 2.0 Flash), OpenAI (GPT-4o-mini)
 - **배포**: Netlify
 
 ## 📜 코딩 컨벤션

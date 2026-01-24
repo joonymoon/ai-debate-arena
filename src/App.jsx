@@ -218,7 +218,29 @@ export default function App() {
           signal: controller.signal,
         });
         clearTimeout(timeoutId);
-        const data = await res.json();
+
+        // 응답 텍스트 먼저 읽기
+        const responseText = await res.text();
+        console.log('Server response:', res.status, responseText.substring(0, 200));
+
+        // 빈 응답 체크
+        if (!responseText || responseText.trim() === '') {
+          const err = new Error('서버에서 빈 응답을 반환했습니다');
+          err.code = 'EMPTY_RESPONSE';
+          throw err;
+        }
+
+        // JSON 파싱
+        let data;
+        try {
+          data = JSON.parse(responseText);
+        } catch (parseErr) {
+          console.error('JSON parse error:', parseErr, 'Response:', responseText);
+          const err = new Error(`응답 파싱 실패: ${responseText.substring(0, 100)}`);
+          err.code = 'SERVER';
+          throw err;
+        }
+
         if (!res.ok) {
           const err = new Error(data.error || 'API 오류');
           err.code = data.code || 'UNKNOWN';
@@ -236,7 +258,7 @@ export default function App() {
           : `토론: "${topic}"\n맥락:\n${context}\n\n"${character}"로서 의견을 말하세요.`;
 
         if (apiProvider === 'google') {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${userApiKey}`, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${userApiKey}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -324,10 +346,11 @@ export default function App() {
         const text = await callAI(name);
         setMsgs(p => [...p, { debater: name, text, emoji: info.emoji, bg: info.bg }]);
       } catch (err) {
-        console.error(err);
+        console.error('API Error:', err, 'Code:', err.code, 'Message:', err.message);
         const errorInfo = parseError(err, err.code);
-        setNotice({ type: 'error', ...errorInfo });
-        setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title})`, emoji: info.emoji, bg: info.bg }]);
+        const detailMsg = err.message && err.message !== errorInfo.title ? ` (${err.message})` : '';
+        setNotice({ type: 'error', ...errorInfo, message: errorInfo.message + detailMsg });
+        setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title}${detailMsg})`, emoji: info.emoji, bg: info.bg }]);
       }
     }
 
@@ -366,10 +389,11 @@ export default function App() {
         const text = await callAI(name, true, bombText);
         setMsgs(p => [...p, { debater: name, text, emoji: info.emoji, bg: info.bg }]);
       } catch (err) {
-        console.error(err);
+        console.error('API Error:', err, 'Code:', err.code, 'Message:', err.message);
         const errorInfo = parseError(err, err.code);
-        setNotice({ type: 'error', ...errorInfo });
-        setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title})`, emoji: info.emoji, bg: info.bg }]);
+        const detailMsg = err.message && err.message !== errorInfo.title ? ` (${err.message})` : '';
+        setNotice({ type: 'error', ...errorInfo, message: errorInfo.message + detailMsg });
+        setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title}${detailMsg})`, emoji: info.emoji, bg: info.bg }]);
       }
     }
 

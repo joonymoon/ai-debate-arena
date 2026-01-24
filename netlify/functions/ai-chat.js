@@ -95,10 +95,11 @@ export async function handler(event) {
     const apiKey = process.env.GOOGLE_AI_API_KEY;
 
     if (!apiKey) {
+      console.error('GOOGLE_AI_API_KEY environment variable is not set');
       return {
         statusCode: 500,
         headers,
-        body: JSON.stringify({ error: 'API key not configured', code: 'SERVER' }),
+        body: JSON.stringify({ error: '서버 API 키가 설정되지 않았습니다', code: 'AUTH' }),
       };
     }
 
@@ -140,7 +141,7 @@ ${context || '(토론 시작)'}
 
     // Google AI API 호출 (재시도 로직 포함)
     const response = await fetchWithRetry(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -155,15 +156,23 @@ ${context || '(토론 시작)'}
     );
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      console.error('Google AI Error:', errorData);
+      const errorText = await response.text();
+      let errorData = {};
+      try {
+        errorData = JSON.parse(errorText);
+      } catch (e) {
+        console.error('Failed to parse error response:', errorText);
+      }
+      console.error('Google AI Error:', response.status, errorData);
       const code = ERROR_CODES[response.status] || 'SERVER';
+      const errorMessage = errorData.error?.message || errorData.error?.status || `API 오류 (${response.status})`;
       return {
         statusCode: response.status,
         headers,
         body: JSON.stringify({
-          error: errorData.error?.message || `API 오류 (${response.status})`,
+          error: errorMessage,
           code,
+          details: errorData.error?.details || null,
         }),
       };
     }
