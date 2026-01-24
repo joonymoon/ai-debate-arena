@@ -35,6 +35,7 @@ const ERROR_MESSAGES = {
   TIMEOUT: { icon: '⏱️', title: '응답 시간 초과', message: 'AI가 생각하는데 너무 오래 걸려요. 다시 시도해주세요.', retryable: true, color: 'orange' },
   NETWORK: { icon: '📡', title: '네트워크 오류', message: '인터넷 연결을 확인해주세요.', retryable: true, color: 'red' },
   RATE_LIMIT: { icon: '☕', title: 'API 한도 초과', message: '잠시 후에 다시 시도해주세요. 내 API 키를 사용하면 더 많이 가능해요!', retryable: true, color: 'yellow', suggestByok: true },
+  QUOTA_ZERO: { icon: '💳', title: 'API 할당량 없음', message: 'API 키에 무료 크레딧이 없어요. Google AI Studio에서 결제 설정을 확인하거나 새 API 키를 발급받으세요!', retryable: false, color: 'red', suggestByok: true },
   AUTH: { icon: '🔑', title: 'API 키 오류', message: 'API 키를 확인해주세요.', retryable: false, color: 'red' },
   SERVER: { icon: '🔧', title: '서버 오류', message: '서버에 문제가 생겼어요. 잠시 후 다시 시도해주세요.', retryable: true, color: 'red' },
   DEMO_SERVER: { icon: '🔧', title: '데모 서버 오류', message: '데모 서버에 문제가 생겼어요. 내 API 키를 사용해보세요! (Gemini 무료)', retryable: true, color: 'red', suggestByok: true },
@@ -62,6 +63,10 @@ const parseError = (error, code, isDemo = false) => {
   }
   if (msg.includes('network') || msg.includes('네트워크') || msg.includes('fetch')) {
     return ERROR_MESSAGES.NETWORK;
+  }
+  // limit: 0 또는 quota exceeded with 0 = 할당량이 아예 없음 (결제 필요)
+  if (msg.includes('limit: 0') || msg.includes('limit\":0') || (msg.includes('quota') && msg.includes('0'))) {
+    return ERROR_MESSAGES.QUOTA_ZERO;
   }
   if (msg.includes('quota') || msg.includes('rate') || msg.includes('limit') || msg.includes('429')) {
     return ERROR_MESSAGES.RATE_LIMIT;
@@ -866,7 +871,7 @@ export default function App() {
     const list = mode === 'ai' ? Object.entries(AI_MODELS) : Object.entries(CHARACTERS);
     const canStart = topic.trim() && debaters.length >= 2;
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white p-4">
+      <div className="min-h-screen h-screen overflow-y-auto bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white p-4 pb-8">
         <div className="max-w-md mx-auto">
           {/* 헤더 */}
           <div className="flex items-center gap-3 mb-4">
@@ -944,7 +949,7 @@ export default function App() {
   // ========== 토론 화면 ==========
   if (screen === 'debate') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white flex flex-col">
+      <div className="min-h-screen h-screen overflow-hidden bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white flex flex-col">
         {/* 헤더 */}
         <div className="p-3 border-b border-white/10 bg-black/30">
           <div className="flex items-center justify-between">

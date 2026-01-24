@@ -164,8 +164,16 @@ ${context || '(토론 시작)'}
         console.error('Failed to parse error response:', errorText);
       }
       console.error('Google AI Error:', response.status, errorData);
-      const code = ERROR_CODES[response.status] || 'SERVER';
+
+      // 할당량 0 체크 (결제 설정 필요)
       const errorMessage = errorData.error?.message || errorData.error?.status || `API 오류 (${response.status})`;
+      let code = ERROR_CODES[response.status] || 'SERVER';
+
+      // limit: 0인 경우 QUOTA_ZERO로 구분
+      if (response.status === 429 && errorMessage.includes('limit: 0')) {
+        code = 'QUOTA_ZERO';
+      }
+
       return {
         statusCode: response.status,
         headers,
