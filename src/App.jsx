@@ -231,16 +231,16 @@ const JUDGES = {
   '아리스토텔레스': { emoji: '📚', bg: 'from-emerald-700 to-teal-800', style: '논리적이고 분석적인', desc: '논리와 윤리' },
   // 융통성 있는 캐릭터
   '셜록 홈즈': { emoji: '🔍', bg: 'from-amber-800 to-yellow-900', style: '날카롭고 분석적인', desc: '추리와 관찰' },
-  '오프라 윈프리': { emoji: '💜', bg: 'from-purple-600 to-pink-700', style: '공감하고 소통하는', desc: '소통과 공감' },
-  '백종원': { emoji: '👨‍🍳', bg: 'from-orange-600 to-red-700', style: '현실적이고 직설적인', desc: '실용주의' },
-  '유재석': { emoji: '😄', bg: 'from-yellow-500 to-orange-600', style: '유쾌하고 균형잡힌', desc: '유머와 중립' },
+  '다이애나 비': { emoji: '👸', bg: 'from-pink-600 to-rose-700', style: '공감하고 따뜻한', desc: '소통과 공감' },
+  '벤자민 프랭클린': { emoji: '⚡', bg: 'from-amber-600 to-orange-700', style: '실용적이고 재치있는', desc: '실용주의' },
+  '마크 트웨인': { emoji: '✒️', bg: 'from-teal-600 to-cyan-700', style: '유쾌하고 풍자적인', desc: '유머와 통찰' },
 };
 
 // 재판관 추천 조합
 const JUDGE_PRESETS = [
-  { name: '균형 잡힌 심사', judges: ['링컨', '공자', '오프라 윈프리'], desc: '정의 + 지혜 + 공감' },
+  { name: '균형 잡힌 심사', judges: ['링컨', '공자', '다이애나 비'], desc: '정의 + 지혜 + 공감' },
   { name: '논리적 심사', judges: ['아리스토텔레스', '셜록 홈즈', '처칠'], desc: '논리 + 추리 + 결단' },
-  { name: '대중적 심사', judges: ['유재석', '백종원', '오프라 윈프리'], desc: '유머 + 현실 + 공감' },
+  { name: '위트있는 심사', judges: ['마크 트웨인', '벤자민 프랭클린', '셜록 홈즈'], desc: '유머 + 실용 + 추리' },
   { name: '인문학적 심사', judges: ['공자', '솔로몬', '마더 테레사'], desc: '동서양 지혜' },
 ];
 
