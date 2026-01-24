@@ -34,18 +34,23 @@ const LEVELS = [
 const ERROR_MESSAGES = {
   TIMEOUT: { icon: '⏱️', title: '응답 시간 초과', message: 'AI가 생각하는데 너무 오래 걸려요. 다시 시도해주세요.', retryable: true, color: 'orange' },
   NETWORK: { icon: '📡', title: '네트워크 오류', message: '인터넷 연결을 확인해주세요.', retryable: true, color: 'red' },
-  RATE_LIMIT: { icon: '☕', title: 'API 한도 초과', message: '잠시 후에 다시 시도해주세요.', retryable: true, color: 'yellow' },
+  RATE_LIMIT: { icon: '☕', title: 'API 한도 초과', message: '잠시 후에 다시 시도해주세요. 내 API 키를 사용하면 더 많이 가능해요!', retryable: true, color: 'yellow', suggestByok: true },
   AUTH: { icon: '🔑', title: 'API 키 오류', message: 'API 키를 확인해주세요.', retryable: false, color: 'red' },
   SERVER: { icon: '🔧', title: '서버 오류', message: '서버에 문제가 생겼어요. 잠시 후 다시 시도해주세요.', retryable: true, color: 'red' },
+  DEMO_SERVER: { icon: '🔧', title: '데모 서버 오류', message: '데모 서버에 문제가 생겼어요. 내 API 키를 사용해보세요! (Gemini 무료)', retryable: true, color: 'red', suggestByok: true },
   EMPTY_RESPONSE: { icon: '🤔', title: '응답 없음', message: 'AI가 응답을 생성하지 못했어요.', retryable: true, color: 'yellow' },
   OFFLINE: { icon: '📵', title: '오프라인', message: '인터넷 연결이 끊어졌어요.', retryable: false, color: 'red' },
   UNKNOWN: { icon: '❓', title: '알 수 없는 오류', message: '문제가 발생했어요. 다시 시도해주세요.', retryable: true, color: 'purple' },
 };
 
 // 에러 메시지/코드에서 유형 판별
-const parseError = (error, code) => {
+const parseError = (error, code, isDemo = false) => {
   // code가 있으면 우선 사용
   if (code && ERROR_MESSAGES[code]) {
+    // 데모 모드에서 서버/인증 에러면 DEMO_SERVER 사용
+    if (isDemo && (code === 'SERVER' || code === 'AUTH')) {
+      return ERROR_MESSAGES.DEMO_SERVER;
+    }
     return ERROR_MESSAGES[code];
   }
 
@@ -62,10 +67,10 @@ const parseError = (error, code) => {
     return ERROR_MESSAGES.RATE_LIMIT;
   }
   if (msg.includes('api key') || msg.includes('invalid') || msg.includes('unauthorized') || msg.includes('401') || msg.includes('403')) {
-    return ERROR_MESSAGES.AUTH;
+    return isDemo ? ERROR_MESSAGES.DEMO_SERVER : ERROR_MESSAGES.AUTH;
   }
   if (msg.includes('500') || msg.includes('502') || msg.includes('503') || msg.includes('504') || msg.includes('server')) {
-    return ERROR_MESSAGES.SERVER;
+    return isDemo ? ERROR_MESSAGES.DEMO_SERVER : ERROR_MESSAGES.SERVER;
   }
 
   return ERROR_MESSAGES.UNKNOWN;
@@ -451,9 +456,9 @@ export default function App() {
         setMsgs(p => [...p, { debater: name, text, emoji: info.emoji, bg: info.bg }]);
       } catch (err) {
         console.error('API Error:', err, 'Code:', err.code, 'Message:', err.message);
-        const errorInfo = parseError(err, err.code);
+        const errorInfo = parseError(err, err.code, apiMode === 'demo');
         const detailMsg = err.message && err.message !== errorInfo.title ? ` (${err.message})` : '';
-        setNotice({ type: 'error', ...errorInfo, message: errorInfo.message + detailMsg });
+        setNotice({ type: 'error', ...errorInfo, message: errorInfo.message + detailMsg, suggestByok: errorInfo.suggestByok });
         setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title}${detailMsg})`, emoji: info.emoji, bg: info.bg }]);
       }
     }
@@ -494,9 +499,9 @@ export default function App() {
         setMsgs(p => [...p, { debater: name, text, emoji: info.emoji, bg: info.bg }]);
       } catch (err) {
         console.error('API Error:', err, 'Code:', err.code, 'Message:', err.message);
-        const errorInfo = parseError(err, err.code);
+        const errorInfo = parseError(err, err.code, apiMode === 'demo');
         const detailMsg = err.message && err.message !== errorInfo.title ? ` (${err.message})` : '';
-        setNotice({ type: 'error', ...errorInfo, message: errorInfo.message + detailMsg });
+        setNotice({ type: 'error', ...errorInfo, message: errorInfo.message + detailMsg, suggestByok: errorInfo.suggestByok });
         setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title}${detailMsg})`, emoji: info.emoji, bg: info.bg }]);
       }
     }
@@ -522,11 +527,21 @@ export default function App() {
       <div className={`rounded-xl p-3 border ${colorClass}`}>
         <div className="flex items-center gap-2">
           <span className="text-lg">{notice.icon}</span>
-          <div>
+          <div className="flex-1">
             <p className="text-sm font-bold">{notice.title}</p>
             <p className="text-xs opacity-80">{notice.message}</p>
           </div>
+          <button onClick={() => setNotice(null)} className="text-white/50 hover:text-white">✕</button>
         </div>
+        {/* BYOK 모드 추천 버튼 */}
+        {notice.suggestByok && apiMode === 'demo' && (
+          <button
+            onClick={() => { setShowApiModal(true); setNotice(null); }}
+            className="mt-2 w-full py-2 bg-blue-500/30 hover:bg-blue-500/50 rounded-lg text-xs font-bold flex items-center justify-center gap-2"
+          >
+            🔑 내 API 키 사용하기 (Gemini 무료!)
+          </button>
+        )}
       </div>
     );
   };
@@ -742,11 +757,45 @@ export default function App() {
                   }
                   className="w-full bg-black/40 rounded-xl px-4 py-3 text-sm border border-white/10 outline-none focus:border-orange-500/50"
                 />
-                <p className="text-[10px] text-gray-500 mt-1">
-                  {apiProvider === 'gemini' && '🔗 aistudio.google.com에서 무료 발급'}
-                  {apiProvider === 'openai' && '🔗 platform.openai.com에서 발급'}
-                  {apiProvider === 'claude' && '🔗 console.anthropic.com에서 발급'}
-                </p>
+                {/* API 키 발급 상세 가이드 */}
+                <div className="mt-3 p-3 bg-blue-500/10 rounded-xl border border-blue-500/20">
+                  {apiProvider === 'gemini' && (
+                    <div className="text-[11px] text-gray-300">
+                      <p className="font-bold text-blue-300 mb-1">🔵 Gemini API 키 발급 (무료!)</p>
+                      <ol className="list-decimal list-inside space-y-0.5 text-[10px]">
+                        <li>Google 계정으로 로그인</li>
+                        <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" className="text-blue-400 underline">aistudio.google.com/apikey</a> 접속</li>
+                        <li>"Create API Key" 클릭</li>
+                        <li>키 복사 후 여기에 붙여넣기</li>
+                      </ol>
+                      <p className="mt-1 text-green-300">✅ 완전 무료! 분당 15회 요청 가능</p>
+                    </div>
+                  )}
+                  {apiProvider === 'openai' && (
+                    <div className="text-[11px] text-gray-300">
+                      <p className="font-bold text-green-300 mb-1">🟢 OpenAI API 키 발급</p>
+                      <ol className="list-decimal list-inside space-y-0.5 text-[10px]">
+                        <li>OpenAI 계정 생성/로그인</li>
+                        <li><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" className="text-green-400 underline">platform.openai.com/api-keys</a> 접속</li>
+                        <li>"Create new secret key" 클릭</li>
+                        <li>키 복사 후 여기에 붙여넣기</li>
+                      </ol>
+                      <p className="mt-1 text-yellow-300">💳 신규 가입 시 $5 무료 크레딧</p>
+                    </div>
+                  )}
+                  {apiProvider === 'claude' && (
+                    <div className="text-[11px] text-gray-300">
+                      <p className="font-bold text-orange-300 mb-1">🟠 Claude API 키 발급</p>
+                      <ol className="list-decimal list-inside space-y-0.5 text-[10px]">
+                        <li>Anthropic 계정 생성/로그인</li>
+                        <li><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" className="text-orange-400 underline">console.anthropic.com</a> 접속</li>
+                        <li>Settings → API Keys → Create Key</li>
+                        <li>키 복사 후 여기에 붙여넣기</li>
+                      </ol>
+                      <p className="mt-1 text-yellow-300">💳 신규 가입 시 $5 무료 크레딧</p>
+                    </div>
+                  )}
+                </div>
               </div>
               {/* 모델 정보 */}
               <div className="mb-4 p-3 bg-white/5 rounded-xl border border-white/10">

@@ -21,14 +21,20 @@ allowedTools:
 ├────────────────┬────────────────┬───────────────────────────┤
 │   카테고리      │   HTTP 코드    │   사용자 대응             │
 ├────────────────┼────────────────┼───────────────────────────┤
-│ Rate Limit     │   429          │ 자동 재시도 + 대기 안내   │
+│ Rate Limit     │   429          │ 자동 재시도 + BYOK 추천   │
 │ Auth Error     │   401, 403     │ API 키 확인 요청          │
+│ Demo Server    │   500 (데모)   │ BYOK 모드 전환 유도       │
 │ Network Error  │   -            │ 연결 확인 + 재시도 버튼   │
 │ Timeout        │   504, ETIMEDOUT│ 재시도 유도              │
 │ Server Error   │   500, 502, 503│ 잠시 후 재시도 안내       │
 │ Validation     │   400          │ 입력값 수정 요청          │
 │ Unknown        │   기타         │ 일반 오류 메시지          │
 └────────────────┴────────────────┴───────────────────────────┘
+
+데모 모드 에러 시:
+├── DEMO_SERVER 에러 타입 사용
+├── "내 API 키 사용하기" 버튼 표시
+└── Gemini 무료 API 키 발급 안내
 ```
 
 ## 에러 타입 정의
@@ -110,6 +116,15 @@ export const ERROR_MESSAGES = {
     message: '토론 주제가 부적절하다고 판단되었어요. 다른 주제로 시도해주세요.',
     emoji: '🚫',
     action: 'change_topic',
+  },
+
+  // 데모 모드 서버 에러 (BYOK 전환 유도)
+  DEMO_SERVER: {
+    title: '데모 서버 오류',
+    message: '데모 서버에 문제가 생겼어요. 내 API 키를 사용해보세요! (Gemini 무료)',
+    emoji: '🔧',
+    action: 'suggest_byok',
+    suggestByok: true,
   },
 
   // 네트워크 에러
