@@ -30,6 +30,47 @@ const LEVELS = [
   { id: 'hard', name: '🌳 고급', desc: '깊이 있는 토론' },
 ];
 
+// ============ 에러 메시지 ============
+const ERROR_MESSAGES = {
+  TIMEOUT: { icon: '⏱️', title: '응답 시간 초과', message: 'AI가 생각하는데 너무 오래 걸려요. 다시 시도해주세요.', retryable: true, color: 'orange' },
+  NETWORK: { icon: '📡', title: '네트워크 오류', message: '인터넷 연결을 확인해주세요.', retryable: true, color: 'red' },
+  RATE_LIMIT: { icon: '☕', title: 'API 한도 초과', message: '잠시 후에 다시 시도해주세요.', retryable: true, color: 'yellow' },
+  AUTH: { icon: '🔑', title: 'API 키 오류', message: 'API 키를 확인해주세요.', retryable: false, color: 'red' },
+  SERVER: { icon: '🔧', title: '서버 오류', message: '서버에 문제가 생겼어요. 잠시 후 다시 시도해주세요.', retryable: true, color: 'red' },
+  EMPTY_RESPONSE: { icon: '🤔', title: '응답 없음', message: 'AI가 응답을 생성하지 못했어요.', retryable: true, color: 'yellow' },
+  OFFLINE: { icon: '📵', title: '오프라인', message: '인터넷 연결이 끊어졌어요.', retryable: false, color: 'red' },
+  UNKNOWN: { icon: '❓', title: '알 수 없는 오류', message: '문제가 발생했어요. 다시 시도해주세요.', retryable: true, color: 'purple' },
+};
+
+// 에러 메시지/코드에서 유형 판별
+const parseError = (error, code) => {
+  // code가 있으면 우선 사용
+  if (code && ERROR_MESSAGES[code]) {
+    return ERROR_MESSAGES[code];
+  }
+
+  // 에러 메시지에서 유형 판별
+  const msg = (error?.message || error || '').toLowerCase();
+
+  if (msg.includes('timeout') || msg.includes('시간 초과') || msg.includes('abort')) {
+    return ERROR_MESSAGES.TIMEOUT;
+  }
+  if (msg.includes('network') || msg.includes('네트워크') || msg.includes('fetch')) {
+    return ERROR_MESSAGES.NETWORK;
+  }
+  if (msg.includes('quota') || msg.includes('rate') || msg.includes('limit') || msg.includes('429')) {
+    return ERROR_MESSAGES.RATE_LIMIT;
+  }
+  if (msg.includes('api key') || msg.includes('invalid') || msg.includes('unauthorized') || msg.includes('401') || msg.includes('403')) {
+    return ERROR_MESSAGES.AUTH;
+  }
+  if (msg.includes('500') || msg.includes('502') || msg.includes('503') || msg.includes('504') || msg.includes('server')) {
+    return ERROR_MESSAGES.SERVER;
+  }
+
+  return ERROR_MESSAGES.UNKNOWN;
+};
+
 const DEMO_SCENARIOS = [
   { topic: "재택근무 vs 사무실", debaters: [{ name: '꼰대 부장', emoji: '☕', bg: 'from-amber-700 to-yellow-800' }, { name: 'MZ 신입', emoji: '🎧', bg: 'from-pink-600 to-purple-700' }],
     messages: [{ d: "꼰대 부장", t: "사무실 나와야 일이지!" }, { d: "MZ 신입", t: "성과로 평가하면 되죠~" }, { d: "bomb", t: "서로 바꿔서 일한다면?" }, { d: "꼰대 부장", t: "허허... 해보지 뭐." }, { d: "MZ 신입", t: "클라우드 쓰세요 ㅋㅋ" }] },
@@ -42,34 +83,43 @@ export default function App() {
   // 화면 상태
   const [screen, setScreen] = useState('home');
   const [mode, setMode] = useState(null); // 'char' | 'ai'
-  
+
   // API 모드: 'demo' (서버 API 키) | 'byok' (사용자 API 키)
   const [apiMode, setApiMode] = useState('demo');
   const [userApiKey, setUserApiKey] = useState('');
   const [apiProvider, setApiProvider] = useState('google');
-  
+
   // 모달
   const [showApiModal, setShowApiModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
-  
+
   // 토론 설정
   const [debaters, setDebaters] = useState([]);
   const [topic, setTopic] = useState('');
   const [rounds, setRounds] = useState(3);
   const [level, setLevel] = useState('medium');
-  
+
   // 토론 진행
   const [msgs, setMsgs] = useState([]);
   const [round, setRound] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loadingState, setLoadingState] = useState({
+    isLoading: false,
+    currentDebater: null,
+    debaterIndex: 0,
+    totalDebaters: 0,
+    phase: null, // 'round' | 'bomb'
+    startTime: null,
+  });
   const [bomb, setBomb] = useState('');
   const [notice, setNotice] = useState(null);
-  
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [showDelayWarning, setShowDelayWarning] = useState(false);
+
   // 홈 데모
   const [demoStep, setDemoStep] = useState(0);
   const [demoMsgs, setDemoMsgs] = useState([]);
   const [scenarioIdx, setScenarioIdx] = useState(0);
-  
+
   const endRef = useRef(null);
 
   // 스크롤
@@ -78,10 +128,45 @@ export default function App() {
   // 알림 자동 숨김
   useEffect(() => {
     if (notice) {
-      const t = setTimeout(() => setNotice(null), 4000);
+      const t = setTimeout(() => setNotice(null), 5000);
       return () => clearTimeout(t);
     }
   }, [notice]);
+
+  // 네트워크 상태 감지
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      setNotice({ type: 'success', icon: '📶', title: '연결됨', message: '인터넷에 연결되었어요!' });
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setNotice({ type: 'error', icon: '📵', title: '오프라인', message: '인터넷 연결이 끊어졌어요.' });
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // 로딩 지연 경고 (15초)
+  useEffect(() => {
+    if (loadingState.isLoading && loadingState.startTime) {
+      const checkDelay = setInterval(() => {
+        const elapsed = Date.now() - loadingState.startTime;
+        if (elapsed > 15000 && !showDelayWarning) {
+          setShowDelayWarning(true);
+        }
+      }, 1000);
+      return () => clearInterval(checkDelay);
+    } else {
+      setShowDelayWarning(false);
+    }
+  }, [loadingState.isLoading, loadingState.startTime, showDelayWarning]);
 
   // 홈 데모 애니메이션
   useEffect(() => {
@@ -104,6 +189,7 @@ export default function App() {
   const goHome = () => {
     setScreen('home'); setMode(null); setDebaters([]); setTopic('');
     setMsgs([]); setRound(1); setNotice(null);
+    setLoadingState({ isLoading: false, currentDebater: null, debaterIndex: 0, totalDebaters: 0, phase: null, startTime: null });
   };
 
   // 대화 컨텍스트 생성
@@ -111,68 +197,102 @@ export default function App() {
 
   // AI 호출 (데모 모드: 서버 함수 / BYOK: 직접 호출)
   const callAI = async (character, isBomb = false, bombText = '') => {
-    const context = getContext();
-    
-    if (apiMode === 'demo') {
-      // 서버리스 함수 호출 (개발자 API 키 사용)
-      const res = await fetch('/.netlify/functions/ai-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ character, topic, level, context, bomb: isBomb ? bombText : null }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'API 오류');
-      return data.response;
-    } else {
-      // BYOK 모드 - 사용자 API 키로 직접 호출
-      const levelConfig = { easy: { max: 80, temp: 0.7 }, medium: { max: 150, temp: 0.8 }, hard: { max: 300, temp: 0.9 } };
-      const cfg = levelConfig[level] || levelConfig.medium;
-      
-      const systemPrompt = `당신은 "${character}" 캐릭터입니다. 캐릭터의 말투와 성격으로 토론하세요. 한국어로 답변.`;
-      const userPrompt = isBomb 
-        ? `토론: "${topic}"\n맥락:\n${context}\n\n폭탄 질문: "${bombText}"\n\n"${character}"로서 반응하고 답변하세요.`
-        : `토론: "${topic}"\n맥락:\n${context}\n\n"${character}"로서 의견을 말하세요.`;
+    // 오프라인 체크
+    if (!isOnline) {
+      const err = new Error('오프라인 상태입니다');
+      err.code = 'OFFLINE';
+      throw err;
+    }
 
-      if (apiProvider === 'google') {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${userApiKey}`, {
+    const context = getContext();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+    try {
+      if (apiMode === 'demo') {
+        // 서버리스 함수 호출 (개발자 API 키 사용)
+        const res = await fetch('/.netlify/functions/ai-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: systemPrompt + '\n\n' + userPrompt }] }],
-            generationConfig: { maxOutputTokens: cfg.max, temperature: cfg.temp },
-          }),
+          body: JSON.stringify({ character, topic, level, context, bomb: isBomb ? bombText : null }),
+          signal: controller.signal,
         });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.error?.message || `API 오류 (${res.status})`);
-        }
+        clearTimeout(timeoutId);
         const data = await res.json();
-        return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '응답 없음';
+        if (!res.ok) {
+          const err = new Error(data.error || 'API 오류');
+          err.code = data.code || 'UNKNOWN';
+          throw err;
+        }
+        return data.response;
       } else {
-        const res = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${userApiKey}` },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-            max_tokens: cfg.max, temperature: cfg.temp,
-          }),
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.error?.message || `API 오류 (${res.status})`);
+        // BYOK 모드 - 사용자 API 키로 직접 호출
+        const levelConfig = { easy: { max: 80, temp: 0.7 }, medium: { max: 150, temp: 0.8 }, hard: { max: 300, temp: 0.9 } };
+        const cfg = levelConfig[level] || levelConfig.medium;
+
+        const systemPrompt = `당신은 "${character}" 캐릭터입니다. 캐릭터의 말투와 성격으로 토론하세요. 한국어로 답변.`;
+        const userPrompt = isBomb
+          ? `토론: "${topic}"\n맥락:\n${context}\n\n폭탄 질문: "${bombText}"\n\n"${character}"로서 반응하고 답변하세요.`
+          : `토론: "${topic}"\n맥락:\n${context}\n\n"${character}"로서 의견을 말하세요.`;
+
+        if (apiProvider === 'google') {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${userApiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: systemPrompt + '\n\n' + userPrompt }] }],
+              generationConfig: { maxOutputTokens: cfg.max, temperature: cfg.temp },
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const err = new Error(errData.error?.message || `API 오류 (${res.status})`);
+            err.code = res.status === 429 ? 'RATE_LIMIT' : res.status === 401 ? 'AUTH' : 'SERVER';
+            throw err;
+          }
+          const data = await res.json();
+          return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '응답 없음';
+        } else {
+          const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${userApiKey}` },
+            body: JSON.stringify({
+              model: 'gpt-4o-mini',
+              messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+              max_tokens: cfg.max, temperature: cfg.temp,
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const err = new Error(errData.error?.message || `API 오류 (${res.status})`);
+            err.code = res.status === 429 ? 'RATE_LIMIT' : res.status === 401 ? 'AUTH' : 'SERVER';
+            throw err;
+          }
+          const data = await res.json();
+          return data.choices?.[0]?.message?.content?.trim() || '응답 없음';
         }
-        const data = await res.json();
-        return data.choices?.[0]?.message?.content?.trim() || '응답 없음';
       }
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (err.name === 'AbortError') {
+        const timeoutErr = new Error('요청 시간 초과');
+        timeoutErr.code = 'TIMEOUT';
+        throw timeoutErr;
+      }
+      throw err;
     }
   };
 
   // 토론 시작
   const startDebate = () => {
-    if (!topic.trim()) { setNotice('⚠️ 토론 주제를 입력해주세요'); return; }
-    if (debaters.length < 2) { setNotice('⚠️ 토론자를 2명 이상 선택해주세요'); return; }
-    if (apiMode === 'byok' && !userApiKey.trim()) { setNotice('⚠️ API 키를 입력해주세요'); setShowApiModal(true); return; }
+    if (!topic.trim()) { setNotice({ type: 'warning', icon: '⚠️', title: '주제 필요', message: '토론 주제를 입력해주세요' }); return; }
+    if (debaters.length < 2) { setNotice({ type: 'warning', icon: '⚠️', title: '토론자 필요', message: '토론자를 2명 이상 선택해주세요' }); return; }
+    if (apiMode === 'byok' && !userApiKey.trim()) { setNotice({ type: 'warning', icon: '⚠️', title: 'API 키 필요', message: 'API 키를 입력해주세요' }); setShowApiModal(true); return; }
+    if (!isOnline) { setNotice({ type: 'error', ...ERROR_MESSAGES.OFFLINE }); return; }
     setScreen('debate');
     setRound(1);
     setMsgs([]);
@@ -181,49 +301,168 @@ export default function App() {
 
   // 라운드 실행
   const runRound = async () => {
-    setLoading(true);
-    for (const name of debaters) {
+    setLoadingState({
+      isLoading: true,
+      currentDebater: debaters[0],
+      debaterIndex: 1,
+      totalDebaters: debaters.length,
+      phase: 'round',
+      startTime: Date.now(),
+    });
+
+    for (let i = 0; i < debaters.length; i++) {
+      const name = debaters[i];
       const info = mode === 'ai' ? AI_MODELS[name] : CHARACTERS[name];
+
+      setLoadingState(prev => ({
+        ...prev,
+        currentDebater: name,
+        debaterIndex: i + 1,
+      }));
+
       try {
         const text = await callAI(name);
         setMsgs(p => [...p, { debater: name, text, emoji: info.emoji, bg: info.bg }]);
       } catch (err) {
         console.error(err);
-        if (err.message?.includes('quota') || err.message?.includes('rate')) {
-          setNotice('☕ API 한도 초과! 잠시 후 다시 시도해주세요');
-        } else if (err.message?.includes('API key') || err.message?.includes('invalid')) {
-          setNotice('🔑 API 키를 확인해주세요');
-        } else {
-          setNotice('🤖 ' + (err.message || 'AI 응답 오류'));
-        }
-        setMsgs(p => [...p, { debater: name, text: '(응답 실패)', emoji: info.emoji, bg: info.bg }]);
+        const errorInfo = parseError(err, err.code);
+        setNotice({ type: 'error', ...errorInfo });
+        setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title})`, emoji: info.emoji, bg: info.bg }]);
       }
     }
-    setLoading(false);
+
+    setLoadingState({ isLoading: false, currentDebater: null, debaterIndex: 0, totalDebaters: 0, phase: null, startTime: null });
   };
 
   // 폭탄 질문
   const throwBomb = async () => {
-    if (!bomb.trim() || loading) return;
+    if (!bomb.trim() || loadingState.isLoading) return;
+    if (!isOnline) { setNotice({ type: 'error', ...ERROR_MESSAGES.OFFLINE }); return; }
+
     const bombText = bomb;
     setMsgs(p => [...p, { isBomb: true, text: bombText }]);
     setBomb('');
-    setLoading(true);
-    
-    for (const name of debaters) {
+
+    setLoadingState({
+      isLoading: true,
+      currentDebater: debaters[0],
+      debaterIndex: 1,
+      totalDebaters: debaters.length,
+      phase: 'bomb',
+      startTime: Date.now(),
+    });
+
+    for (let i = 0; i < debaters.length; i++) {
+      const name = debaters[i];
       const info = mode === 'ai' ? AI_MODELS[name] : CHARACTERS[name];
+
+      setLoadingState(prev => ({
+        ...prev,
+        currentDebater: name,
+        debaterIndex: i + 1,
+      }));
+
       try {
         const text = await callAI(name, true, bombText);
         setMsgs(p => [...p, { debater: name, text, emoji: info.emoji, bg: info.bg }]);
       } catch (err) {
         console.error(err);
-        setMsgs(p => [...p, { debater: name, text: '(응답 실패)', emoji: info.emoji, bg: info.bg }]);
+        const errorInfo = parseError(err, err.code);
+        setNotice({ type: 'error', ...errorInfo });
+        setMsgs(p => [...p, { debater: name, text: `(응답 실패 - ${errorInfo.icon} ${errorInfo.title})`, emoji: info.emoji, bg: info.bg }]);
       }
     }
-    setLoading(false);
+
+    setLoadingState({ isLoading: false, currentDebater: null, debaterIndex: 0, totalDebaters: 0, phase: null, startTime: null });
   };
 
   const nextRound = () => { if (round < rounds) { setRound(p => p + 1); runRound(); } };
+
+  // Notice 컴포넌트 렌더링
+  const renderNotice = () => {
+    if (!notice) return null;
+
+    const colorMap = {
+      error: 'bg-red-500/20 border-red-500/30 text-red-200',
+      warning: 'bg-yellow-500/20 border-yellow-500/30 text-yellow-200',
+      success: 'bg-green-500/20 border-green-500/30 text-green-200',
+      info: 'bg-purple-500/20 border-purple-500/30 text-purple-200',
+    };
+    const colorClass = colorMap[notice.type] || colorMap.info;
+
+    return (
+      <div className={`rounded-xl p-3 border ${colorClass}`}>
+        <div className="flex items-center gap-2">
+          <span className="text-lg">{notice.icon}</span>
+          <div>
+            <p className="text-sm font-bold">{notice.title}</p>
+            <p className="text-xs opacity-80">{notice.message}</p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // 로딩 인디케이터 렌더링
+  const renderLoadingIndicator = () => {
+    if (!loadingState.isLoading) return null;
+
+    const info = mode === 'ai'
+      ? AI_MODELS[loadingState.currentDebater]
+      : CHARACTERS[loadingState.currentDebater];
+
+    return (
+      <div className="flex justify-center py-4">
+        <div className="bg-white/10 rounded-2xl p-4 border border-white/20 min-w-[200px]">
+          {/* 현재 토론자 표시 */}
+          <div className="flex items-center justify-center gap-3 mb-3">
+            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-xl animate-pulse`}>
+              {info?.emoji}
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">{loadingState.currentDebater}</p>
+              <p className="text-[10px] text-gray-400">
+                {loadingState.phase === 'bomb' ? '💣 폭탄 응답 준비 중...' : '💭 발언 준비 중...'}
+              </p>
+            </div>
+          </div>
+
+          {/* 프로그레스 바 */}
+          <div className="mb-2">
+            <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-orange-500 to-pink-500 transition-all duration-300"
+                style={{ width: `${(loadingState.debaterIndex / loadingState.totalDebaters) * 100}%` }}
+              />
+            </div>
+            <p className="text-[10px] text-gray-400 text-center mt-1">
+              {loadingState.debaterIndex}/{loadingState.totalDebaters} 토론자
+            </p>
+          </div>
+
+          {/* 로딩 애니메이션 */}
+          <div className="flex justify-center gap-1">
+            {[0, 1, 2].map(i => (
+              <div
+                key={i}
+                className="w-2 h-2 bg-orange-400 rounded-full animate-bounce"
+                style={{ animationDelay: `${i * 0.15}s` }}
+              />
+            ))}
+          </div>
+
+          {/* 지연 경고 */}
+          {showDelayWarning && (
+            <div className="mt-3 p-2 bg-yellow-500/20 rounded-lg border border-yellow-500/30">
+              <p className="text-[10px] text-yellow-200 text-center">
+                ⏳ 응답이 지연되고 있어요. 조금만 기다려주세요...
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   // ========== 홈 화면 ==========
   if (screen === 'home') {
@@ -231,6 +470,13 @@ export default function App() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white">
         <div className="max-w-md mx-auto px-4 py-5">
+          {/* 오프라인 경고 */}
+          {!isOnline && (
+            <div className="mb-3 bg-red-500/20 rounded-xl p-2 border border-red-500/30">
+              <p className="text-xs text-red-200 text-center">📵 오프라인 상태입니다. 인터넷 연결을 확인해주세요.</p>
+            </div>
+          )}
+
           {/* 헤더 */}
           <div className="text-center mb-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-orange-500/20 rounded-full border border-orange-500/30 mb-2">
@@ -281,7 +527,7 @@ export default function App() {
           {/* 시작 버튼 */}
           <div className="bg-purple-500/10 rounded-3xl p-4 mb-4 border border-purple-500/20">
             <div className="text-center mb-3"><h2 className="text-lg font-bold">🚀 토론 시작!</h2></div>
-            
+
             {/* API 모드 */}
             <div className="bg-black/30 rounded-xl p-2 mb-3">
               <div className="flex gap-2">
@@ -401,8 +647,15 @@ export default function App() {
             <span className={`ml-auto px-2 py-1 rounded text-[10px] font-bold ${apiMode === 'demo' ? 'bg-green-500/30 text-green-300' : 'bg-purple-500/30 text-purple-300'}`}>{apiMode === 'demo' ? '🎮 데모' : '🔑 내API'}</span>
           </div>
 
+          {/* 오프라인 경고 */}
+          {!isOnline && (
+            <div className="mb-3 bg-red-500/20 rounded-xl p-2 border border-red-500/30">
+              <p className="text-xs text-red-200 text-center">📵 오프라인 상태입니다. 인터넷 연결을 확인해주세요.</p>
+            </div>
+          )}
+
           {/* 알림 */}
-          {notice && <div className="bg-purple-500/20 rounded-2xl p-3 mb-4 text-center border border-purple-500/30"><p className="text-sm text-purple-200">{notice}</p></div>}
+          {notice && <div className="mb-4">{renderNotice()}</div>}
 
           {/* 주제 */}
           <div className="mb-4">
@@ -447,8 +700,8 @@ export default function App() {
           </div>
 
           {/* 시작 버튼 */}
-          <button onClick={startDebate} disabled={!canStart} className={`w-full py-4 rounded-2xl font-bold text-lg active:scale-[0.98] transition-all ${canStart ? 'bg-gradient-to-r from-orange-500 to-red-500' : 'bg-gray-700 cursor-not-allowed'}`}>
-            {canStart ? '⚔️ 토론 시작!' : '주제 + 토론자 2명 선택'}
+          <button onClick={startDebate} disabled={!canStart || !isOnline} className={`w-full py-4 rounded-2xl font-bold text-lg active:scale-[0.98] transition-all ${canStart && isOnline ? 'bg-gradient-to-r from-orange-500 to-red-500' : 'bg-gray-700 cursor-not-allowed'}`}>
+            {!isOnline ? '📵 오프라인' : canStart ? '⚔️ 토론 시작!' : '주제 + 토론자 2명 선택'}
           </button>
         </div>
       </div>
@@ -477,8 +730,15 @@ export default function App() {
           </div>
         </div>
 
+        {/* 오프라인 경고 */}
+        {!isOnline && (
+          <div className="mx-3 mt-2 bg-red-500/20 rounded-xl p-2 border border-red-500/30">
+            <p className="text-xs text-red-200 text-center">📵 오프라인 상태입니다. 인터넷 연결을 확인해주세요.</p>
+          </div>
+        )}
+
         {/* 알림 */}
-        {notice && <div className="mx-3 mt-2 bg-purple-500/20 rounded-xl p-2 text-center"><p className="text-xs text-purple-200">{notice}</p></div>}
+        {notice && <div className="mx-3 mt-2">{renderNotice()}</div>}
 
         {/* 메시지 */}
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -494,18 +754,18 @@ export default function App() {
               </div>
             );
           })}
-          {loading && <div className="flex justify-center py-4"><div className="flex items-center gap-2 px-3 py-1.5 bg-white/10 rounded-full"><div className="flex gap-1">{[0, 1, 2].map(i => <div key={i} className="w-1.5 h-1.5 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: `${i * 0.1}s` }} />)}</div><span className="text-[10px] text-gray-400">AI 생각 중...</span></div></div>}
+          {renderLoadingIndicator()}
           <div ref={endRef} />
         </div>
 
         {/* 하단 */}
         <div className="p-3 border-t border-white/10 bg-black/30">
           <div className="flex gap-2 mb-2">
-            <input value={bomb} onChange={e => setBomb(e.target.value)} placeholder="💣 폭탄 질문 던지기!" className="flex-1 bg-white/10 rounded-xl px-3 py-3 text-sm border border-white/10 outline-none focus:border-orange-500/50" onKeyDown={e => e.key === 'Enter' && throwBomb()} />
-            <button onClick={throwBomb} disabled={!bomb.trim() || loading} className="px-4 py-3 bg-gradient-to-r from-orange-500 to-red-500 rounded-xl font-bold disabled:opacity-50 active:scale-95">💣</button>
+            <input value={bomb} onChange={e => setBomb(e.target.value)} placeholder="💣 폭탄 질문 던지기!" className="flex-1 bg-white/10 rounded-xl px-3 py-3 text-sm border border-white/10 outline-none focus:border-orange-500/50" onKeyDown={e => e.key === 'Enter' && throwBomb()} disabled={!isOnline} />
+            <button onClick={throwBomb} disabled={!bomb.trim() || loadingState.isLoading || !isOnline} className="px-4 py-3 bg-gradient-to-r from-orange-500 to-red-500 rounded-xl font-bold disabled:opacity-50 active:scale-95">💣</button>
           </div>
           {round < rounds ? (
-            <button onClick={nextRound} disabled={loading} className="w-full py-3.5 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl font-bold disabled:opacity-50 active:scale-95">다음 라운드 →</button>
+            <button onClick={nextRound} disabled={loadingState.isLoading || !isOnline} className="w-full py-3.5 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl font-bold disabled:opacity-50 active:scale-95">다음 라운드 →</button>
           ) : (
             <button onClick={goHome} className="w-full py-3.5 bg-gradient-to-r from-green-500 to-emerald-500 rounded-xl font-bold active:scale-95">🏆 토론 종료!</button>
           )}
