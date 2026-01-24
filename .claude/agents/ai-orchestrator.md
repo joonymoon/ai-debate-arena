@@ -39,7 +39,7 @@ allowedTools:
 
 | 모드 | 제공자 | 모델 | Input/1M | Output/1M |
 |------|--------|------|----------|-----------|
-| 데모 | Google | gemini-1.5-flash-latest | 서버 부담 | 서버 부담 |
+| 데모 | Google | gemini-2.0-flash | 서버 부담 | 서버 부담 |
 | BYOK | Google | gemini-2.0-flash | $0.10 | $0.40 |
 | BYOK | OpenAI | gpt-4o-mini | $0.15 | $0.60 |
 | BYOK | Anthropic | claude-3-haiku | $0.25 | $1.25 |
@@ -146,7 +146,7 @@ export async function handler(event) {
 
   // Gemini API 호출
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

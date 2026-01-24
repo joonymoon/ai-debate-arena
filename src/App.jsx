@@ -123,17 +123,26 @@ const KakaoAdFit = ({ unit, width = 320, height = 50, disabled = false }) => {
     return () => clearTimeout(timer);
   }, [unit, width, height, disabled, isLoaded]);
 
-  // 플레이스홀더 ID면 안내 메시지 표시 (개발 모드)
+  // 플레이스홀더 ID면 꿀팁/캐릭터 소개 표시
   if (unit.includes('XXXXXXXXXX')) {
+    const tips = [
+      { icon: '💡', title: '꿀팁', desc: '폭탄 질문으로 토론 흐름을 바꿔보세요!' },
+      { icon: '🎭', title: '인기 캐릭터', desc: '꼰대 부장 vs MZ 신입이 가장 인기!' },
+      { icon: '⚡', title: 'Gemini 무료', desc: 'Google AI Studio에서 API 키 무료 발급!' },
+      { icon: '🔥', title: '핫한 주제', desc: '"AI가 인간을 대체할까?" 토론해보세요!' },
+    ];
+    const tip = tips[Math.floor(Date.now() / 10000) % tips.length];
+
     return (
-      <div className={`adfit-container ${height >= 100 ? 'adfit-container-100' : ''} my-2`}>
+      <div className={`my-3 ${height >= 100 ? '' : 'my-2'}`}>
         <div
-          className="bg-white/5 border border-dashed border-white/20 rounded-xl flex items-center justify-center text-gray-500"
-          style={{ width: `${width}px`, height: `${height}px`, margin: '0 auto' }}
+          className="bg-gradient-to-r from-purple-500/20 to-pink-500/20 border border-purple-500/30 rounded-2xl flex items-center gap-3 px-4"
+          style={{ height: `${Math.max(height, 60)}px`, margin: '0 auto', maxWidth: `${width}px` }}
         >
-          <div className="text-center">
-            <p className="text-[10px]">📢 광고 영역</p>
-            <p className="text-[8px] text-gray-600">AdFit 설정 필요</p>
+          <span className="text-2xl">{tip.icon}</span>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-purple-300">{tip.title}</p>
+            <p className="text-[10px] text-gray-300 truncate">{tip.desc}</p>
           </div>
         </div>
       </div>
@@ -611,8 +620,8 @@ export default function App() {
   if (screen === 'home') {
     const scenario = DEMO_SCENARIOS[scenarioIdx];
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white">
-        <div className="max-w-md mx-auto px-4 py-5">
+      <div className="min-h-screen h-screen overflow-y-auto bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white">
+        <div className="max-w-md mx-auto px-4 py-5 pb-10">
           {/* 오프라인 경고 */}
           {!isOnline && (
             <div className="mb-3 bg-red-500/20 rounded-xl p-2 border border-red-500/30">

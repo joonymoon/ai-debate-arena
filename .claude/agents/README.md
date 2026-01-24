@@ -40,7 +40,7 @@ AI Debate Arena 프로젝트 전용 Claude Code 서브에이전트 모음입니�
 
 | 모드 | 제공자 | 모델 | Input/1M | Output/1M |
 |------|--------|------|----------|-----------|
-| 데모 | Google | gemini-1.5-flash-latest | 서버 부담 | 서버 부담 |
+| 데모 | Google | gemini-2.0-flash | 서버 부담 | 서버 부담 |
 | BYOK | Google | gemini-2.0-flash | $0.10 | $0.40 |
 | BYOK | OpenAI | gpt-4o-mini | $0.15 | $0.60 |
 | BYOK | Anthropic | claude-3-haiku | $0.25 | $1.25 |
