@@ -1,0 +1,38 @@
+{
+  "project": {
+    "name": "AI Debate Arena",
+    "version": "2.5.0",
+    "description": "AI 캐릭터들의 불꽃 토론 웹앱"
+  },
+  "preferences": {
+    "language": "ko",
+    "codeStyle": "functional",
+    "framework": "react",
+    "cssFramework": "tailwind"
+  },
+  "commands": {
+    "prefix": "project",
+    "available": [
+      "deploy",
+      "feature", 
+      "fix",
+      "character",
+      "test",
+      "status",
+      "plan",
+      "upgrade",
+      "help"
+    ]
+  },
+  "paths": {
+    "src": "src/",
+    "functions": "netlify/functions/",
+    "public": "public/",
+    "dist": "dist/"
+  },
+  "scripts": {
+    "dev": "npm run dev",
+    "build": "npm run build",
+    "deploy": "git add . && git commit -m 'update' && git push"
+  }
+}
