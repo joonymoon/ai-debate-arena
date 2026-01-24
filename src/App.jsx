@@ -360,57 +360,146 @@ export default function App() {
     const judgeInfo = CHARACTERS[judgeName];
     if (!judgeInfo) return null;
 
-    const judgePrompt = `당신은 "${judgeName}" 캐릭터로서 토론의 심판관입니다.
-당신의 캐릭터 특성(${judgeInfo.type})에 맞게 판정해주세요.
+    // 더 명확한 프롬프트
+    const judgeSystemPrompt = `당신은 "${judgeName}" 캐릭터입니다. 지금부터 토론 심판관 역할을 합니다.
+당신의 성격 타입: ${judgeInfo.type}
+캐릭터 특성을 살려서 심사평을 작성하세요.`;
 
-토론 주제: "${topic}"
-토론자: ${debaters.join(' vs ')}
+    const judgeUserPrompt = `[토론 심판 요청]
 
-토론 내용:
+📌 토론 주제: "${topic}"
+👥 토론자: ${debaters[0]} vs ${debaters[1]}
+
+📜 토론 내용:
 ${debateContext}
 
-다음 형식으로 판정해주세요:
-1. 심사평 (2-3문장, 캐릭터 말투 유지)
-2. 점수 (각 토론자별 10점 만점)
-3. 승자 선언
+---
+위 토론을 심판해주세요.
 
-반드시 JSON 형식으로 답변:
-{"review": "심사평", "scores": {"토론자1": 점수, "토론자2": 점수}, "winner": "승자이름 또는 무승부"}`;
+"${judgeName}"의 캐릭터 말투로 다음 내용을 포함해서 답변해주세요:
+1. 심사평 (2-3문장)
+2. ${debaters[0]}에게 몇 점? (10점 만점)
+3. ${debaters[1]}에게 몇 점? (10점 만점)
+4. 승자는 누구? (또는 무승부)`;
 
     try {
       if (apiMode === 'demo') {
+        // 서버 함수로 심판 요청
         const res = await fetch('/.netlify/functions/ai-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ character: judgeName, topic: `심판: ${topic}`, level, context: judgePrompt, bomb: null }),
+          body: JSON.stringify({
+            character: judgeName,
+            topic: topic,
+            level: 'hard', // 심판은 상세하게
+            context: judgeUserPrompt,
+            bomb: null
+          }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
 
-        // JSON 파싱 시도
-        try {
-          const jsonMatch = data.response.match(/\{[\s\S]*\}/);
-          if (jsonMatch) return JSON.parse(jsonMatch[0]);
-        } catch {
-          // JSON 파싱 실패시 텍스트 기반 파싱
-          return { review: data.response, scores: { [debaters[0]]: 5, [debaters[1]]: 5 }, winner: '무승부' };
-        }
-        return { review: data.response, scores: { [debaters[0]]: 5, [debaters[1]]: 5 }, winner: '무승부' };
+        // 텍스트에서 정보 추출
+        return parseJudgeResponse(data.response);
       } else {
-        // BYOK 모드도 동일하게 처리
-        const text = await callAI(judgeName, false, '');
-        try {
-          const jsonMatch = text.match(/\{[\s\S]*\}/);
-          if (jsonMatch) return JSON.parse(jsonMatch[0]);
-        } catch {
-          return { review: text, scores: { [debaters[0]]: 5, [debaters[1]]: 5 }, winner: '무승부' };
+        // BYOK 모드
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+        let text = '';
+        if (apiProvider === 'gemini') {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${userApiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: judgeSystemPrompt + '\n\n' + judgeUserPrompt }] }],
+              generationConfig: { maxOutputTokens: 300, temperature: 0.8 },
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          const data = await res.json();
+          text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        } else if (apiProvider === 'openai') {
+          const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${userApiKey}` },
+            body: JSON.stringify({
+              model: 'gpt-4o-mini',
+              messages: [{ role: 'system', content: judgeSystemPrompt }, { role: 'user', content: judgeUserPrompt }],
+              max_tokens: 300, temperature: 0.8,
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          const data = await res.json();
+          text = data.choices?.[0]?.message?.content || '';
+        } else if (apiProvider === 'claude') {
+          const res = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': userApiKey,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true',
+            },
+            body: JSON.stringify({
+              model: 'claude-3-haiku-20240307',
+              max_tokens: 300,
+              system: judgeSystemPrompt,
+              messages: [{ role: 'user', content: judgeUserPrompt }],
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          const data = await res.json();
+          text = data.content?.[0]?.text || '';
         }
-        return { review: text, scores: { [debaters[0]]: 5, [debaters[1]]: 5 }, winner: '무승부' };
+
+        return parseJudgeResponse(text);
       }
     } catch (err) {
       console.error('Judge AI error:', err);
       return { review: `(판정 실패: ${err.message})`, scores: { [debaters[0]]: 5, [debaters[1]]: 5 }, winner: '무승부' };
     }
+  };
+
+  // 재판관 응답 파싱
+  const parseJudgeResponse = (text) => {
+    // 점수 추출 시도 (숫자/10 또는 숫자점 형식)
+    const scorePattern = /(\d+)\s*[점/]/g;
+    const scores = {};
+    let matches = [...text.matchAll(scorePattern)];
+    if (matches.length >= 2) {
+      scores[debaters[0]] = Math.min(10, parseInt(matches[0][1]));
+      scores[debaters[1]] = Math.min(10, parseInt(matches[1][1]));
+    } else {
+      scores[debaters[0]] = 5;
+      scores[debaters[1]] = 5;
+    }
+
+    // 승자 추출
+    let winner = '무승부';
+    if (text.includes(debaters[0]) && (text.includes('승') || text.includes('이김') || text.includes('우세'))) {
+      if (!text.includes(debaters[1] + ' 승') && !text.includes(debaters[1] + '가 이') && !text.includes(debaters[1] + '이 이')) {
+        winner = debaters[0];
+      }
+    }
+    if (text.includes(debaters[1]) && (text.includes('승') || text.includes('이김') || text.includes('우세'))) {
+      if (!text.includes(debaters[0] + ' 승') && !text.includes(debaters[0] + '가 이') && !text.includes(debaters[0] + '이 이')) {
+        winner = debaters[1];
+      }
+    }
+    // 점수로 승자 결정
+    if (winner === '무승부' && scores[debaters[0]] !== scores[debaters[1]]) {
+      winner = scores[debaters[0]] > scores[debaters[1]] ? debaters[0] : debaters[1];
+    }
+
+    return {
+      review: text.trim(),
+      scores,
+      winner
+    };
   };
 
   // 토론 종료 및 판정 시작
@@ -1259,6 +1348,92 @@ ${debateContext}
             {!isOnline ? '📵 오프라인' : canStart ? '⚔️ 토론 시작!' : '주제 + 토론자 2명 선택'}
           </button>
         </div>
+
+        {/* 재판관 선택 모달 (설정 화면용) */}
+        {showJudgeModal && (
+          <div className="fixed inset-0 bg-black/90 flex items-center justify-center p-4 z-50" onClick={() => setShowJudgeModal(false)}>
+            <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-3xl p-5 w-full max-w-md border border-white/10 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+              <div className="text-center mb-4">
+                <div className="w-14 h-14 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-2xl flex items-center justify-center mx-auto mb-2"><span className="text-2xl">⚖️</span></div>
+                <h2 className="text-lg font-bold">재판관 선택</h2>
+                <p className="text-[11px] text-gray-400">토론 후 판정할 재판관 3명을 선택하세요</p>
+              </div>
+
+              {/* 추천 조합 */}
+              <div className="mb-4">
+                <p className="text-xs text-gray-400 mb-2">🎯 추천 조합</p>
+                <div className="space-y-2">
+                  {JUDGE_PRESETS.map((preset, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setJudges(preset.judges.filter(j => !debaters.includes(j)))}
+                      className="w-full p-2 bg-white/5 rounded-xl border border-white/10 flex items-center gap-2 active:scale-[0.98]"
+                    >
+                      <div className="flex -space-x-2">
+                        {preset.judges.map(j => (
+                          <div key={j} className={`w-8 h-8 rounded-full bg-gradient-to-br ${CHARACTERS[j]?.bg} flex items-center justify-center text-sm border-2 border-slate-800`}>
+                            {CHARACTERS[j]?.emoji}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex-1 text-left">
+                        <p className="text-xs font-bold">{preset.name}</p>
+                        <p className="text-[9px] text-gray-500">{preset.desc}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 직접 선택 */}
+              <div className="mb-4">
+                <p className="text-xs text-gray-400 mb-2">🎭 직접 선택 <span className="text-purple-400">({judges.length}/3)</span></p>
+                <div className="grid grid-cols-4 gap-1.5 max-h-[150px] overflow-y-auto">
+                  {Object.entries(CHARACTERS).filter(([name]) => !debaters.includes(name)).map(([name, info]) => (
+                    <button
+                      key={name}
+                      onClick={() => setJudges(p => p.includes(name) ? p.filter(x => x !== name) : p.length < 3 ? [...p, name] : p)}
+                      className={`p-2 rounded-xl text-center active:scale-95 ${judges.includes(name) ? `bg-gradient-to-br ${info.bg} border-2 border-yellow-400` : 'bg-white/5 border border-white/10'}`}
+                    >
+                      <span className="text-lg">{info.emoji}</span>
+                      <p className="text-[8px] mt-0.5 truncate">{name}</p>
+                      <span className={`text-[7px] px-1 rounded ${
+                        info.type === '공격형' ? 'bg-red-500/30 text-red-300' :
+                        info.type === '논리형' ? 'bg-blue-500/30 text-blue-300' :
+                        info.type === '공감형' ? 'bg-pink-500/30 text-pink-300' :
+                        'bg-purple-500/30 text-purple-300'
+                      }`}>{info.type}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 선택된 재판관 */}
+              {judges.length > 0 && (
+                <div className="mb-4 p-3 bg-yellow-500/10 rounded-xl border border-yellow-500/20">
+                  <p className="text-xs text-yellow-300 mb-2 text-center">선택된 재판관</p>
+                  <div className="flex justify-center gap-3">
+                    {judges.map(j => {
+                      const info = CHARACTERS[j];
+                      return (
+                        <div key={j} className="text-center">
+                          <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-2xl border-2 border-yellow-400`}>{info?.emoji}</div>
+                          <p className="text-[9px] text-gray-300 mt-1">{j}</p>
+                          <p className="text-[8px] text-gray-500">{info?.type}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <button onClick={() => { setJudges([]); setShowJudgeModal(false); }} className="flex-1 py-3 bg-white/10 rounded-xl font-bold text-sm active:scale-95">재판관 없이</button>
+                <button onClick={() => setShowJudgeModal(false)} className="flex-1 py-3 bg-gradient-to-r from-yellow-500 to-orange-500 rounded-xl font-bold text-sm active:scale-95">확인</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
