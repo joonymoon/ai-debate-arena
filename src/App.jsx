@@ -162,7 +162,7 @@ export default function App() {
   // API 모드: 'demo' (서버 API 키) | 'byok' (사용자 API 키)
   const [apiMode, setApiMode] = useState('demo');
   const [userApiKey, setUserApiKey] = useState('');
-  const [apiProvider, setApiProvider] = useState('google');
+  const [apiProvider, setApiProvider] = useState('gemini'); // 'gemini' | 'openai' | 'claude'
 
   // 모달
   const [showApiModal, setShowApiModal] = useState(false);
@@ -332,8 +332,9 @@ export default function App() {
           ? `토론: "${topic}"\n맥락:\n${context}\n\n폭탄 질문: "${bombText}"\n\n"${character}"로서 반응하고 답변하세요.`
           : `토론: "${topic}"\n맥락:\n${context}\n\n"${character}"로서 의견을 말하세요.`;
 
-        if (apiProvider === 'google') {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${userApiKey}`, {
+        if (apiProvider === 'gemini') {
+          // Google Gemini API
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${userApiKey}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -351,7 +352,8 @@ export default function App() {
           }
           const data = await res.json();
           return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '응답 없음';
-        } else {
+        } else if (apiProvider === 'openai') {
+          // OpenAI API
           const res = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${userApiKey}` },
@@ -371,6 +373,33 @@ export default function App() {
           }
           const data = await res.json();
           return data.choices?.[0]?.message?.content?.trim() || '응답 없음';
+        } else if (apiProvider === 'claude') {
+          // Anthropic Claude API
+          const res = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': userApiKey,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true',
+            },
+            body: JSON.stringify({
+              model: 'claude-3-haiku-20240307',
+              max_tokens: cfg.max,
+              system: systemPrompt,
+              messages: [{ role: 'user', content: userPrompt }],
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const err = new Error(errData.error?.message || `API 오류 (${res.status})`);
+            err.code = res.status === 429 ? 'RATE_LIMIT' : res.status === 401 ? 'AUTH' : 'SERVER';
+            throw err;
+          }
+          const data = await res.json();
+          return data.content?.[0]?.text?.trim() || '응답 없음';
         }
       }
     } catch (err) {
@@ -636,7 +665,9 @@ export default function App() {
                 <button onClick={() => setApiMode('demo')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${apiMode === 'demo' ? 'bg-green-500 text-white' : 'bg-white/10 text-gray-400'}`}>🎮 데모 (무료)</button>
                 <button onClick={() => { setApiMode('byok'); if (!userApiKey) setShowApiModal(true); }} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${apiMode === 'byok' ? 'bg-purple-500 text-white' : 'bg-white/10 text-gray-400'}`}>🔑 내 API 키</button>
               </div>
-              <p className="text-[10px] text-center text-gray-500 mt-1.5">{apiMode === 'demo' ? '✨ 바로 실제 AI와 토론!' : userApiKey ? '✅ API 키 설정됨' : '⚠️ API 키 필요'}</p>
+              <p className="text-[10px] text-center text-gray-500 mt-1.5">
+                {apiMode === 'demo' ? '✨ Gemini AI로 바로 토론!' : userApiKey ? `✅ ${apiProvider === 'gemini' ? 'Gemini' : apiProvider === 'openai' ? 'OpenAI' : 'Claude'} 키 설정됨` : '⚠️ API 키 필요'}
+              </p>
             </div>
 
             {/* 모드 선택 버튼 */}
@@ -675,19 +706,56 @@ export default function App() {
               </div>
               <div className="p-3 bg-green-500/20 rounded-xl border border-green-500/30 mb-4">
                 <p className="text-sm text-green-300 font-semibold">💡 데모 모드는 무료!</p>
-                <p className="text-[10px] text-gray-300 mt-1">API 키 없이도 바로 실제 AI 토론을 즐길 수 있어요.</p>
+                <p className="text-[10px] text-gray-300 mt-1">API 키 없이도 바로 Gemini AI 토론을 즐길 수 있어요.</p>
               </div>
               <div className="mb-3">
-                <label className="text-xs text-gray-400 mb-2 block">API 제공자</label>
-                <div className="flex gap-2">
-                  <button onClick={() => setApiProvider('google')} className={`flex-1 py-2 rounded-lg text-sm font-bold ${apiProvider === 'google' ? 'bg-blue-500' : 'bg-white/10'}`}>🔵 Google AI</button>
-                  <button onClick={() => setApiProvider('openai')} className={`flex-1 py-2 rounded-lg text-sm font-bold ${apiProvider === 'openai' ? 'bg-green-500' : 'bg-white/10'}`}>🟢 OpenAI</button>
+                <label className="text-xs text-gray-400 mb-2 block">AI 제공자 선택</label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button onClick={() => setApiProvider('gemini')} className={`py-2.5 rounded-xl text-xs font-bold transition-all ${apiProvider === 'gemini' ? 'bg-blue-500 ring-2 ring-blue-300' : 'bg-white/10'}`}>
+                    <span className="block text-lg mb-0.5">🔵</span>
+                    Gemini
+                  </button>
+                  <button onClick={() => setApiProvider('openai')} className={`py-2.5 rounded-xl text-xs font-bold transition-all ${apiProvider === 'openai' ? 'bg-green-500 ring-2 ring-green-300' : 'bg-white/10'}`}>
+                    <span className="block text-lg mb-0.5">🟢</span>
+                    OpenAI
+                  </button>
+                  <button onClick={() => setApiProvider('claude')} className={`py-2.5 rounded-xl text-xs font-bold transition-all ${apiProvider === 'claude' ? 'bg-orange-500 ring-2 ring-orange-300' : 'bg-white/10'}`}>
+                    <span className="block text-lg mb-0.5">🟠</span>
+                    Claude
+                  </button>
                 </div>
               </div>
               <div className="mb-4">
-                <label className="text-xs text-gray-400 mb-2 block">{apiProvider === 'google' ? 'Google AI API 키' : 'OpenAI API 키'}</label>
-                <input type="password" value={userApiKey} onChange={e => setUserApiKey(e.target.value)} placeholder={apiProvider === 'google' ? 'AIza...' : 'sk-...'} className="w-full bg-black/40 rounded-xl px-4 py-3 text-sm border border-white/10 outline-none focus:border-orange-500/50" />
-                <p className="text-[10px] text-gray-500 mt-1">{apiProvider === 'google' ? 'aistudio.google.com에서 무료 발급' : 'platform.openai.com에서 발급 (유료)'}</p>
+                <label className="text-xs text-gray-400 mb-2 block">
+                  {apiProvider === 'gemini' && 'Google AI API 키'}
+                  {apiProvider === 'openai' && 'OpenAI API 키'}
+                  {apiProvider === 'claude' && 'Anthropic API 키'}
+                </label>
+                <input
+                  type="password"
+                  value={userApiKey}
+                  onChange={e => setUserApiKey(e.target.value)}
+                  placeholder={
+                    apiProvider === 'gemini' ? 'AIza...' :
+                    apiProvider === 'openai' ? 'sk-...' :
+                    'sk-ant-...'
+                  }
+                  className="w-full bg-black/40 rounded-xl px-4 py-3 text-sm border border-white/10 outline-none focus:border-orange-500/50"
+                />
+                <p className="text-[10px] text-gray-500 mt-1">
+                  {apiProvider === 'gemini' && '🔗 aistudio.google.com에서 무료 발급'}
+                  {apiProvider === 'openai' && '🔗 platform.openai.com에서 발급'}
+                  {apiProvider === 'claude' && '🔗 console.anthropic.com에서 발급'}
+                </p>
+              </div>
+              {/* 모델 정보 */}
+              <div className="mb-4 p-3 bg-white/5 rounded-xl border border-white/10">
+                <p className="text-[10px] text-gray-400 mb-1">사용 모델</p>
+                <p className="text-sm font-bold">
+                  {apiProvider === 'gemini' && '🔵 Gemini 2.0 Flash'}
+                  {apiProvider === 'openai' && '🟢 GPT-4o-mini'}
+                  {apiProvider === 'claude' && '🟠 Claude 3 Haiku'}
+                </p>
               </div>
               <div className="flex gap-2">
                 <button onClick={() => { setShowApiModal(false); setApiMode('demo'); }} className="flex-1 py-3 bg-white/10 rounded-xl font-bold text-sm active:scale-95">데모 사용</button>
@@ -712,7 +780,7 @@ export default function App() {
                 </div>
                 <div className="p-3 bg-white/5 rounded-xl">
                   <h3 className="font-bold text-purple-400 mb-1">🔑 내 API 키</h3>
-                  <p className="text-gray-300 text-xs">Google AI 또는 OpenAI 키를 직접 입력해서 사용. 더 많이 사용할 수 있어요!</p>
+                  <p className="text-gray-300 text-xs">Gemini, OpenAI, Claude 중 선택! 내 키로 더 많이 사용 가능!</p>
                 </div>
                 <div className="p-3 bg-white/5 rounded-xl">
                   <h3 className="font-bold text-pink-400 mb-1">🎭 캐릭터 토론</h3>
@@ -746,7 +814,9 @@ export default function App() {
           <div className="flex items-center gap-3 mb-4">
             <button onClick={goHome} className="p-2.5 bg-white/10 rounded-xl active:scale-95">←</button>
             <div><h1 className="font-bold">{mode === 'ai' ? '🤖 AI 대결' : '🎭 캐릭터 토론'}</h1><p className="text-[10px] text-gray-500">설정</p></div>
-            <span className={`ml-auto px-2 py-1 rounded text-[10px] font-bold ${apiMode === 'demo' ? 'bg-green-500/30 text-green-300' : 'bg-purple-500/30 text-purple-300'}`}>{apiMode === 'demo' ? '🎮 데모' : '🔑 내API'}</span>
+            <span className={`ml-auto px-2 py-1 rounded text-[10px] font-bold ${apiMode === 'demo' ? 'bg-green-500/30 text-green-300' : 'bg-purple-500/30 text-purple-300'}`}>
+              {apiMode === 'demo' ? '🎮 Gemini' : `🔑 ${apiProvider === 'gemini' ? 'Gemini' : apiProvider === 'openai' ? 'OpenAI' : 'Claude'}`}
+            </span>
           </div>
 
           {/* 오프라인 경고 */}
