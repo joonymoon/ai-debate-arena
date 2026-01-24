@@ -71,6 +71,81 @@ const parseError = (error, code) => {
   return ERROR_MESSAGES.UNKNOWN;
 };
 
+// ============ 카카오 애드핏 광고 ============
+// 광고 단위 ID 설정 (https://adfit.kakao.com 에서 발급)
+const ADFIT_UNITS = {
+  home: 'DAN-XXXXXXXXXX',      // 홈 화면 배너 (320x100)
+  setup: 'DAN-XXXXXXXXXX',     // 설정 화면 배너 (320x50)
+  debate: 'DAN-XXXXXXXXXX',    // 토론 화면 배너 (320x50)
+};
+
+// 카카오 애드핏 배너 컴포넌트
+const KakaoAdFit = ({ unit, width = 320, height = 50, disabled = false }) => {
+  const adRef = useRef(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    // 광고 비활성화 또는 이미 로드됨
+    if (disabled || isLoaded) return;
+
+    // 플레이스홀더 ID면 로드하지 않음
+    if (unit.includes('XXXXXXXXXX')) return;
+
+    const timer = setTimeout(() => {
+      if (adRef.current && window.adfit) {
+        try {
+          // 기존 광고 요소 제거
+          adRef.current.innerHTML = '';
+
+          // 새 광고 요소 생성
+          const ins = document.createElement('ins');
+          ins.className = 'kakao_ad_area';
+          ins.style.display = 'none';
+          ins.setAttribute('data-ad-unit', unit);
+          ins.setAttribute('data-ad-width', width.toString());
+          ins.setAttribute('data-ad-height', height.toString());
+          adRef.current.appendChild(ins);
+
+          // 광고 로드
+          window.adfit.display(unit);
+          setIsLoaded(true);
+        } catch (e) {
+          console.log('AdFit load error:', e);
+        }
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [unit, width, height, disabled, isLoaded]);
+
+  // 플레이스홀더 ID면 안내 메시지 표시 (개발 모드)
+  if (unit.includes('XXXXXXXXXX')) {
+    return (
+      <div className={`adfit-container ${height >= 100 ? 'adfit-container-100' : ''} my-2`}>
+        <div
+          className="bg-white/5 border border-dashed border-white/20 rounded-xl flex items-center justify-center text-gray-500"
+          style={{ width: `${width}px`, height: `${height}px`, margin: '0 auto' }}
+        >
+          <div className="text-center">
+            <p className="text-[10px]">📢 광고 영역</p>
+            <p className="text-[8px] text-gray-600">AdFit 설정 필요</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (disabled) return null;
+
+  return (
+    <div
+      ref={adRef}
+      className={`adfit-container ${height >= 100 ? 'adfit-container-100' : ''} my-2`}
+      style={{ minHeight: `${height}px` }}
+    />
+  );
+};
+
 const DEMO_SCENARIOS = [
   { topic: "재택근무 vs 사무실", debaters: [{ name: '꼰대 부장', emoji: '☕', bg: 'from-amber-700 to-yellow-800' }, { name: 'MZ 신입', emoji: '🎧', bg: 'from-pink-600 to-purple-700' }],
     messages: [{ d: "꼰대 부장", t: "사무실 나와야 일이지!" }, { d: "MZ 신입", t: "성과로 평가하면 되죠~" }, { d: "bomb", t: "서로 바꿔서 일한다면?" }, { d: "꼰대 부장", t: "허허... 해보지 뭐." }, { d: "MZ 신입", t: "클라우드 쓰세요 ㅋㅋ" }] },
@@ -548,6 +623,9 @@ export default function App() {
             </div>
           </div>
 
+          {/* 홈 화면 광고 */}
+          <KakaoAdFit unit={ADFIT_UNITS.home} width={320} height={100} />
+
           {/* 시작 버튼 */}
           <div className="bg-purple-500/10 rounded-3xl p-4 mb-4 border border-purple-500/20">
             <div className="text-center mb-3"><h2 className="text-lg font-bold">🚀 토론 시작!</h2></div>
@@ -711,7 +789,7 @@ export default function App() {
           </div>
 
           {/* 토론 수준 */}
-          <div className="mb-5">
+          <div className="mb-4">
             <p className="text-xs text-gray-400 mb-2">📊 토론 수준</p>
             <div className="flex gap-2">
               {LEVELS.map(l => (
@@ -722,6 +800,9 @@ export default function App() {
               ))}
             </div>
           </div>
+
+          {/* 설정 화면 광고 */}
+          <KakaoAdFit unit={ADFIT_UNITS.setup} width={320} height={50} />
 
           {/* 시작 버튼 */}
           <button onClick={startDebate} disabled={!canStart || !isOnline} className={`w-full py-4 rounded-2xl font-bold text-lg active:scale-[0.98] transition-all ${canStart && isOnline ? 'bg-gradient-to-r from-orange-500 to-red-500' : 'bg-gray-700 cursor-not-allowed'}`}>
@@ -784,6 +865,9 @@ export default function App() {
 
         {/* 하단 */}
         <div className="p-3 border-t border-white/10 bg-black/30">
+          {/* 토론 화면 광고 */}
+          <KakaoAdFit unit={ADFIT_UNITS.debate} width={320} height={50} />
+
           <div className="flex gap-2 mb-2">
             <input value={bomb} onChange={e => setBomb(e.target.value)} placeholder="💣 폭탄 질문 던지기!" className="flex-1 bg-white/10 rounded-xl px-3 py-3 text-sm border border-white/10 outline-none focus:border-orange-500/50" onKeyDown={e => e.key === 'Enter' && throwBomb()} disabled={!isOnline} />
             <button onClick={throwBomb} disabled={!bomb.trim() || loadingState.isLoading || !isOnline} className="px-4 py-3 bg-gradient-to-r from-orange-500 to-red-500 rounded-xl font-bold disabled:opacity-50 active:scale-95">💣</button>
