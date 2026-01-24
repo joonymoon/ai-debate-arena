@@ -38,7 +38,7 @@ const ERROR_MESSAGES = {
   QUOTA_ZERO: { icon: '💳', title: 'API 할당량 없음', message: 'API 키에 무료 크레딧이 없어요. Google AI Studio에서 결제 설정을 확인하거나 새 API 키를 발급받으세요!', retryable: false, color: 'red', suggestByok: true },
   AUTH: { icon: '🔑', title: 'API 키 오류', message: 'API 키를 확인해주세요.', retryable: false, color: 'red' },
   SERVER: { icon: '🔧', title: '서버 오류', message: '서버에 문제가 생겼어요. 잠시 후 다시 시도해주세요.', retryable: true, color: 'red' },
-  DEMO_SERVER: { icon: '🔧', title: '데모 서버 오류', message: '데모 서버에 문제가 생겼어요. 내 API 키를 사용해보세요! (Gemini 무료)', retryable: true, color: 'red', suggestByok: true },
+  DEMO_SERVER: { icon: '🔧', title: '기본 서버 오류', message: '기본 서버에 문제가 생겼어요. 내 API 키를 사용해보세요! (Gemini 무료)', retryable: true, color: 'red', suggestByok: true },
   EMPTY_RESPONSE: { icon: '🤔', title: '응답 없음', message: 'AI가 응답을 생성하지 못했어요.', retryable: true, color: 'yellow' },
   OFFLINE: { icon: '📵', title: '오프라인', message: '인터넷 연결이 끊어졌어요.', retryable: false, color: 'red' },
   UNKNOWN: { icon: '❓', title: '알 수 없는 오류', message: '문제가 발생했어요. 다시 시도해주세요.', retryable: true, color: 'purple' },
@@ -691,7 +691,7 @@ export default function App() {
             {/* API 모드 */}
             <div className="bg-black/30 rounded-xl p-2 mb-3">
               <div className="flex gap-2">
-                <button onClick={() => setApiMode('demo')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${apiMode === 'demo' ? 'bg-green-500 text-white' : 'bg-white/10 text-gray-400'}`}>🎮 데모 (무료)</button>
+                <button onClick={() => setApiMode('demo')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${apiMode === 'demo' ? 'bg-green-500 text-white' : 'bg-white/10 text-gray-400'}`}>🌟 기본 (무료)</button>
                 <button onClick={() => { setApiMode('byok'); if (!userApiKey) setShowApiModal(true); }} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${apiMode === 'byok' ? 'bg-purple-500 text-white' : 'bg-white/10 text-gray-400'}`}>🔑 내 API 키</button>
               </div>
               <p className="text-[10px] text-center text-gray-500 mt-1.5">
@@ -734,7 +734,7 @@ export default function App() {
                 <p className="text-[11px] text-gray-400">내 API 키를 사용하면 더 많이 사용할 수 있어요</p>
               </div>
               <div className="p-3 bg-green-500/20 rounded-xl border border-green-500/30 mb-4">
-                <p className="text-sm text-green-300 font-semibold">💡 데모 모드는 무료!</p>
+                <p className="text-sm text-green-300 font-semibold">💡 기본 모드는 무료!</p>
                 <p className="text-[10px] text-gray-300 mt-1">API 키 없이도 바로 Gemini AI 토론을 즐길 수 있어요.</p>
               </div>
               <div className="mb-3">
@@ -821,7 +821,7 @@ export default function App() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <button onClick={() => { setShowApiModal(false); setApiMode('demo'); }} className="flex-1 py-3 bg-white/10 rounded-xl font-bold text-sm active:scale-95">데모 사용</button>
+                <button onClick={() => { setShowApiModal(false); setApiMode('demo'); }} className="flex-1 py-3 bg-white/10 rounded-xl font-bold text-sm active:scale-95">기본 모드</button>
                 <button onClick={() => { setShowApiModal(false); if (userApiKey) setApiMode('byok'); }} className="flex-1 py-3 bg-gradient-to-r from-orange-500 to-red-500 rounded-xl font-bold text-sm active:scale-95">저장</button>
               </div>
             </div>
@@ -838,7 +838,7 @@ export default function App() {
               </div>
               <div className="space-y-3 text-sm">
                 <div className="p-3 bg-white/5 rounded-xl">
-                  <h3 className="font-bold text-green-400 mb-1">🎮 데모 모드 (무료)</h3>
+                  <h3 className="font-bold text-green-400 mb-1">🌟 기본 모드 (무료)</h3>
                   <p className="text-gray-300 text-xs">API 키 없이 바로 실제 AI와 토론! 서버에서 제공하는 API로 작동합니다.</p>
                 </div>
                 <div className="p-3 bg-white/5 rounded-xl">
