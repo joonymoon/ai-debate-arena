@@ -1,7 +1,7 @@
 // Netlify Function - AI Chat API (API 키 서버 사이드 보호)
 
-// 재시도 가능한 HTTP 상태 코드
-const RETRYABLE_STATUS_CODES = [429, 500, 502, 503, 504];
+// 재시도 가능한 HTTP 상태 코드 (429는 재시도하면 더 악화됨)
+const RETRYABLE_STATUS_CODES = [500, 502, 503, 504];
 
 // 에러 코드 매핑
 const ERROR_CODES = {
@@ -39,7 +39,7 @@ async function fetchWithRetry(url, options, maxRetries = 3, timeoutMs = 30000) {
 
       // 재시도 가능한 에러 - 로그 후 재시도
       console.log(`Retry attempt ${attempt + 1}/${maxRetries} for status ${response.status}`);
-      lastError = { status: response.status, message: `HTTP ${response.status}` };
+      lastError = { code: ERROR_CODES[response.status] || 'SERVER', message: `HTTP ${response.status}` };
 
     } catch (err) {
       clearTimeout(timeoutId);

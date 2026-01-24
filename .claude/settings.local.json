@@ -7,7 +7,12 @@
       "Bash(git commit -m \"$\\(cat <<''EOF''\nPhase 1 구현: 에러 핸들링, 로딩 UX, API 재시도\n\n- ai-chat.js: fetchWithRetry 함수 추가 \\(3회 재시도, 지수 백오프\\)\n- ai-chat.js: 30초 타임아웃 및 에러 코드 응답 추가\n- App.jsx: ERROR_MESSAGES 상수 및 parseError 유틸리티 추가\n- App.jsx: 네트워크 상태 감지 \\(online/offline 이벤트\\)\n- App.jsx: loadingState 객체로 진행 상황 추적\n- App.jsx: 향상된 로딩 인디케이터 \\(토론자 표시, 프로그레스 바\\)\n- App.jsx: 15초 지연 경고 표시\n- App.jsx: 오프라인 경고 배너 추가\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
       "Bash(git push)",
       "Bash(npm run dev:*)",
-      "Bash(timeout:*)"
+      "Bash(timeout:*)",
+      "Bash(git commit:*)",
+      "Bash(netlify deploy:*)",
+      "Bash(npx netlify deploy --prod)",
+      "Bash(git revert:*)",
+      "Bash(git stash:*)"
     ]
   }
 }
