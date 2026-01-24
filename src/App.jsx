@@ -220,21 +220,28 @@ const CharacterCard = ({ name, info, selected, onClick, showStats = false }) => 
   </button>
 );
 
-// ============ 재판관 전용 캐릭터 (진중한 역사적 인물) ============
+// ============ 재판관 전용 캐릭터 ============
 const JUDGES = {
+  // 진중한 역사적 인물
   '링컨': { emoji: '🎩', bg: 'from-slate-700 to-gray-800', style: '공정하고 신중한', desc: '정의와 평등' },
-  '처칠': { emoji: '🎖️', bg: 'from-blue-800 to-indigo-900', style: '단호하고 결단력 있는', desc: '리더십과 용기' },
+  '처칠': { emoji: '🎖️', bg: 'from-blue-800 to-indigo-900', style: '단호하고 결단력 있는', desc: '리더십' },
   '마더 테레사': { emoji: '🙏', bg: 'from-sky-600 to-blue-700', style: '자비롭고 따뜻한', desc: '사랑과 봉사' },
   '공자': { emoji: '📜', bg: 'from-red-700 to-orange-800', style: '지혜롭고 중용적인', desc: '인의예지' },
   '솔로몬': { emoji: '👑', bg: 'from-yellow-600 to-amber-700', style: '지혜롭고 공정한', desc: '현명한 판단' },
   '아리스토텔레스': { emoji: '📚', bg: 'from-emerald-700 to-teal-800', style: '논리적이고 분석적인', desc: '논리와 윤리' },
+  // 융통성 있는 캐릭터
+  '셜록 홈즈': { emoji: '🔍', bg: 'from-amber-800 to-yellow-900', style: '날카롭고 분석적인', desc: '추리와 관찰' },
+  '오프라 윈프리': { emoji: '💜', bg: 'from-purple-600 to-pink-700', style: '공감하고 소통하는', desc: '소통과 공감' },
+  '백종원': { emoji: '👨‍🍳', bg: 'from-orange-600 to-red-700', style: '현실적이고 직설적인', desc: '실용주의' },
+  '유재석': { emoji: '😄', bg: 'from-yellow-500 to-orange-600', style: '유쾌하고 균형잡힌', desc: '유머와 중립' },
 };
 
 // 재판관 추천 조합
 const JUDGE_PRESETS = [
-  { name: '균형 잡힌 심사', judges: ['링컨', '공자', '마더 테레사'], desc: '정의 + 지혜 + 자비' },
-  { name: '논리적 심사', judges: ['아리스토텔레스', '솔로몬', '처칠'], desc: '논리 + 지혜 + 결단' },
-  { name: '인문학적 심사', judges: ['공자', '솔로몬', '링컨'], desc: '동서양 지혜' },
+  { name: '균형 잡힌 심사', judges: ['링컨', '공자', '오프라 윈프리'], desc: '정의 + 지혜 + 공감' },
+  { name: '논리적 심사', judges: ['아리스토텔레스', '셜록 홈즈', '처칠'], desc: '논리 + 추리 + 결단' },
+  { name: '대중적 심사', judges: ['유재석', '백종원', '오프라 윈프리'], desc: '유머 + 현실 + 공감' },
+  { name: '인문학적 심사', judges: ['공자', '솔로몬', '마더 테레사'], desc: '동서양 지혜' },
 ];
 
 const DEMO_SCENARIOS = [
@@ -1610,47 +1617,77 @@ ${debateContext.slice(0, 500)}
                   </div>
                 </div>
               ) : judgeResults ? (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {/* 개별 판정 */}
                   {judgeResults.results.map((r, i) => {
                     const info = JUDGES[r.judge];
                     return (
-                      <div key={i} className="p-3 bg-black/30 rounded-xl">
-                        <div className="flex items-center gap-2 mb-2">
-                          <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-lg`}>{info?.emoji}</div>
-                          <div>
-                            <p className="text-sm font-bold">{r.judge}</p>
-                            <p className="text-[9px] text-gray-500">{info?.desc}</p>
+                      <div key={i} className="relative overflow-hidden">
+                        {/* 배경 장식 */}
+                        <div className={`absolute inset-0 bg-gradient-to-br ${info?.bg} opacity-10 rounded-2xl`} />
+                        <div className="relative p-4 border border-white/10 rounded-2xl backdrop-blur-sm">
+                          {/* 재판관 정보 */}
+                          <div className="flex items-center gap-3 mb-3">
+                            <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${info?.bg} flex items-center justify-center text-2xl shadow-lg`}>
+                              {info?.emoji}
+                            </div>
+                            <div className="flex-1">
+                              <p className="text-base font-bold">{r.judge}</p>
+                              <p className="text-[10px] text-gray-400">{info?.style} · {info?.desc}</p>
+                            </div>
                           </div>
-                        </div>
-                        <p className="text-xs text-gray-300 mb-2 italic">"{r.review}"</p>
-                        <div className="flex items-center justify-between">
-                          <div className="flex gap-2">
-                            {Object.entries(r.scores || {}).map(([name, score]) => (
-                              <span key={name} className="text-[10px] px-2 py-0.5 bg-white/10 rounded">
-                                {CHARACTERS[name]?.emoji || '🤖'} {score}점
-                              </span>
-                            ))}
+
+                          {/* 심사평 - 예쁜 인용문 스타일 */}
+                          <div className="relative mb-3 pl-4 border-l-2 border-yellow-500/50">
+                            <span className="absolute -left-2 -top-1 text-2xl text-yellow-500/30">"</span>
+                            <p className="text-sm text-gray-200 leading-relaxed font-medium">
+                              {r.review.length > 100 ? r.review.substring(0, 100) + '...' : r.review}
+                            </p>
                           </div>
-                          <span className={`text-xs font-bold px-2 py-1 rounded ${
-                            r.winner === '무승부' ? 'bg-gray-500/30 text-gray-300' : 'bg-green-500/30 text-green-300'
-                          }`}>
-                            {r.winner === '무승부' ? '🤝 무승부' : `🏆 ${r.winner}`}
-                          </span>
+
+                          {/* 점수 및 판정 */}
+                          <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                            <div className="flex gap-2">
+                              {Object.entries(r.scores || {}).map(([name, score]) => (
+                                <div key={name} className="flex items-center gap-1 px-2 py-1 bg-white/5 rounded-lg">
+                                  <span className="text-sm">{CHARACTERS[name]?.emoji || '🤖'}</span>
+                                  <span className="text-xs font-bold text-yellow-400">{score}</span>
+                                  <span className="text-[9px] text-gray-500">/10</span>
+                                </div>
+                              ))}
+                            </div>
+                            <div className={`px-3 py-1.5 rounded-lg font-bold text-xs ${
+                              r.winner === '무승부'
+                                ? 'bg-gray-500/20 text-gray-300 border border-gray-500/30'
+                                : 'bg-green-500/20 text-green-300 border border-green-500/30'
+                            }`}>
+                              {r.winner === '무승부' ? '🤝 무승부' : `🏆 ${r.winner}`}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     );
                   })}
 
-                  {/* 최종 판정 */}
-                  <div className="p-4 bg-gradient-to-r from-yellow-500/30 to-orange-500/30 rounded-xl border border-yellow-500/50 text-center">
-                    <p className="text-xs text-yellow-300 mb-2">🏆 최종 판정</p>
-                    <p className="text-2xl font-black mb-1">
-                      {judgeResults.finalWinner === '무승부' ? '🤝 무승부!' : `${CHARACTERS[judgeResults.finalWinner]?.emoji || '🏆'} ${judgeResults.finalWinner} 승리!`}
-                    </p>
-                    <p className="text-xs text-gray-400">
-                      ({Object.entries(judgeResults.winCounts).filter(([k]) => k !== '무승부').map(([k, v]) => `${k}: ${v}표`).join(' / ')})
-                    </p>
+                  {/* 최종 판정 - 화려한 스타일 */}
+                  <div className="relative overflow-hidden rounded-2xl">
+                    <div className="absolute inset-0 bg-gradient-to-r from-yellow-500 via-orange-500 to-red-500 opacity-20" />
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.1),transparent_50%)]" />
+                    <div className="relative p-5 border border-yellow-500/30 text-center">
+                      <div className="inline-block px-3 py-1 bg-yellow-500/20 rounded-full mb-3">
+                        <span className="text-xs font-bold text-yellow-300">⚖️ 최종 판정</span>
+                      </div>
+                      <p className="text-3xl font-black mb-2 bg-gradient-to-r from-yellow-300 via-orange-300 to-yellow-300 bg-clip-text text-transparent">
+                        {judgeResults.finalWinner === '무승부' ? '🤝 무승부!' : `${CHARACTERS[judgeResults.finalWinner]?.emoji || '🏆'} ${judgeResults.finalWinner} 승리!`}
+                      </p>
+                      <div className="flex justify-center gap-3 text-sm">
+                        {Object.entries(judgeResults.winCounts).filter(([k]) => k !== '무승부').map(([k, v]) => (
+                          <span key={k} className="px-2 py-1 bg-white/10 rounded-lg">
+                            {CHARACTERS[k]?.emoji} <span className="font-bold">{v}</span>표
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               ) : (
