@@ -1,7 +1,7 @@
 ---
 name: monetization
 description: 광고 배치, 구독 결제, 요금제 설계, 전환 최적화 시 사용
-model: claude-sonnet-4-5-20250929
+model: claude-opus-4-5-20251101
 allowedTools:
   - Read
   - Write

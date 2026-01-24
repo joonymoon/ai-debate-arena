@@ -6,32 +6,52 @@ AI Debate Arena 프로젝트 전용 Claude Code 서브에이전트 모음입니�
 
 ```
 .claude/agents/
-├── ai-orchestrator.md      # 🎯 Gemini 2.5 Flash API (핵심)
+├── ai-orchestrator.md      # 🎯 AI API 오케스트레이션 (핵심)
 ├── streaming-handler.md    # 📡 실시간 스트리밍
 ├── debate-ui.md            # 🎨 토론 UI
 ├── debate-analyzer.md      # 📊 토론 분석/요약
-├── error-handler.md        # 🛡️ 에러 처리 (NEW)
-├── testing-agent.md        # 🧪 테스트 (NEW)
-├── character-designer.md   # 🎭 캐릭터 설계 (NEW)
+├── error-handler.md        # 🛡️ 에러 처리
+├── testing-agent.md        # 🧪 테스트
+├── character-designer.md   # 🎭 캐릭터 설계
 ├── monetization.md         # 💰 광고 + 구독
 └── api-cost-optimizer.md   # 💸 API 비용 최적화
 ```
 
 ## 🎯 AI 모델 정책
 
-**현재 사용 모델**: Google Gemini 2.5 Flash
+### API 모드 구조
 
-| 모델 | 용도 | Input/1M | Output/1M |
-|------|------|----------|-----------|
-| gemini-2.5-flash-preview-05-20 | 토론 생성 | $0.15 | $0.60 |
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    AI Debate Arena API                       │
+├─────────────────────────────────────────────────────────────┤
+│  ┌─────────────────┐     ┌─────────────────────────────┐   │
+│  │   데모 모드      │     │        BYOK 모드            │   │
+│  │   (기본/무료)    │     │     (사용자 API 키)          │   │
+│  ├─────────────────┤     ├─────────────────────────────┤   │
+│  │  🔵 Gemini      │     │  🔵 Gemini 2.0 Flash        │   │
+│  │  1.5 Flash      │     │  🟢 OpenAI GPT-4o-mini      │   │
+│  │  (서버 API 키)   │     │  🟠 Claude 3 Haiku         │   │
+│  └─────────────────┘     └─────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+```
 
-**예상 비용**: 토론 1회당 약 $0.002 (매우 저렴)
+### 지원 모델 및 비용
+
+| 모드 | 제공자 | 모델 | Input/1M | Output/1M |
+|------|--------|------|----------|-----------|
+| 데모 | Google | gemini-1.5-flash-latest | 서버 부담 | 서버 부담 |
+| BYOK | Google | gemini-2.0-flash | $0.10 | $0.40 |
+| BYOK | OpenAI | gpt-4o-mini | $0.15 | $0.60 |
+| BYOK | Anthropic | claude-3-haiku | $0.25 | $1.25 |
+
+**예상 비용** (BYOK 기준): 토론 1회당 $0.002 ~ $0.005
 
 ## 📋 에이전트 상세
 
 | 에이전트 | 역할 | 사용 시점 |
 |----------|------|----------|
-| **ai-orchestrator** | Gemini 2.5 Flash API 호출, 캐릭터별 토론 | 토론 기능 구현 |
+| **ai-orchestrator** | 데모/BYOK 모드 API 호출, 캐릭터별 토론 | 토론 기능 구현 |
 | **streaming-handler** | SSE 스트리밍, 실시간 응답 | 스트리밍 구현 |
 | **debate-ui** | 3분할 레이아웃, 타이핑 애니메이션 | 토론 화면 UI |
 | **debate-analyzer** | 요약, 비교 분석, 공유 카드 | 토론 결과 분석 |
@@ -46,7 +66,7 @@ AI Debate Arena 프로젝트 전용 Claude Code 서브에이전트 모음입니�
 ### 토론 기능 개발
 ```
 "토론 기능 구현해줘"
-→ ai-orchestrator: Gemini API 호출
+→ ai-orchestrator: 데모/BYOK 모드 API 호출
 → error-handler: 에러 처리
 → debate-ui: 화면 구현
 ```
@@ -75,7 +95,9 @@ AI Debate Arena 프로젝트 전용 Claude Code 서브에이전트 모음입니�
 ## 💡 기술 스택
 
 - **프레임워크**: React + Vite
-- **AI API**: Google Gemini 2.5 Flash
+- **AI API**:
+  - 데모 모드: Gemini 1.5 Flash (서버)
+  - BYOK 모드: Gemini, OpenAI, Claude (사용자 선택)
 - **배포**: Netlify (서버리스 함수)
 - **스타일**: Tailwind CSS
 

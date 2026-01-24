@@ -1,7 +1,7 @@
 ---
 name: debate-analyzer
 description: 토론 결과 분석, 요약 생성, 승자 판정, 인사이트 추출 시 사용
-model: claude-sonnet-4-5-20250929
+model: claude-opus-4-5-20251101
 allowedTools:
   - Read
   - Write

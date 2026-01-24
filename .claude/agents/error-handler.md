@@ -1,7 +1,7 @@
 ---
 name: error-handler
 description: 에러 처리 전략, 재시도 로직, 사용자 친화적 메시지 구현 시 사용
-model: claude-sonnet-4-5-20250929
+model: claude-opus-4-5-20251101
 allowedTools:
   - Read
   - Write

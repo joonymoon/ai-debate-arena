@@ -1,7 +1,7 @@
 ---
 name: character-designer
 description: 캐릭터 프롬프트 설계, 페르소나 관리, 말투/성격 정의 시 사용
-model: claude-sonnet-4-5-20250929
+model: claude-opus-4-5-20251101
 allowedTools:
   - Read
   - Write

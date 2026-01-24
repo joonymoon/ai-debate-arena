@@ -1,7 +1,7 @@
 ---
 name: testing-agent
 description: 테스트 작성, 커버리지 확인, E2E 테스트 구현 시 사용
-model: claude-sonnet-4-5-20250929
+model: claude-opus-4-5-20251101
 allowedTools:
   - Read
   - Write

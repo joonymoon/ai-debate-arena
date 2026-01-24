@@ -12,7 +12,8 @@
       "Bash(netlify deploy:*)",
       "Bash(npx netlify deploy --prod)",
       "Bash(git revert:*)",
-      "Bash(git stash:*)"
+      "Bash(git stash:*)",
+      "Bash(npx netlify-cli deploy --prod)"
     ]
   }
 }

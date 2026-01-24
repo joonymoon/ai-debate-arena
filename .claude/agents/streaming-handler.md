@@ -1,7 +1,7 @@
 ---
 name: streaming-handler
 description: 실시간 스트리밍 응답, SSE 구현, 병렬 스트림 머지, 연결 관리 시 사용
-model: claude-sonnet-4-5-20250929
+model: claude-opus-4-5-20251101
 allowedTools:
   - Read
   - Write

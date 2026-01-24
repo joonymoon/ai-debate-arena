@@ -1,7 +1,7 @@
 ---
 name: debate-ui
 description: 토론 화면 UI, 3분할 레이아웃, AI 응답 카드, 타이핑 애니메이션 구현 시 사용
-model: claude-sonnet-4-5-20250929
+model: claude-opus-4-5-20251101
 allowedTools:
   - Read
   - Write
